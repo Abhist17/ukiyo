@@ -1386,3 +1386,10 @@ table.acct {
 .narration-note a {
   color: inherit;
 }
+
+/* Not enough gas to mint: said before the wallet refuses */
+.callout.warn-gas {
+  border-left-color: var(--bad);
+  font-size: 13.5px;
+  margin: 0 0 12px;
+}

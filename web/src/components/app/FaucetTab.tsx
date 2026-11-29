@@ -1,7 +1,7 @@
 "use client";
 
-import { useAccount } from "wagmi";
-import { parseEther } from "viem";
+import { useAccount, useBalance } from "wagmi";
+import { formatEther, parseEther } from "viem";
 import { tokenAbi } from "@/lib/abi";
 import { CHAIN, DEP, short, CHAIN_LABEL } from "@/lib/chain";
 import { useTx } from "./useTx";
@@ -12,6 +12,10 @@ export function FaucetTab() {
   const { address, isConnected, chainId } = useAccount();
   const tx = useTx();
   const ready = isConnected && chainId === CHAIN.id;
+  const gas = useBalance({ address, chainId: CHAIN.id, query: { enabled: !!address, refetchInterval: 10_000 } });
+  // A mint is ~51k gas; wallets check the worst-case fee before sending, so below this they refuse with no reason
+  // a newcomer understands. 0.000001 ETH covers a mint with margin at Unichain Sepolia's gas prices.
+  const lowGas = ready && gas.data !== undefined && gas.data.value < parseEther("0.000001");
   const mint = (token: `0x${string}`, sym: string, amount: string) =>
     tx.send(`Mint ${amount} ${sym}`, { address: token, abi: tokenAbi, functionName: "mint", args: [address!, parseEther(amount)] });
 
@@ -35,6 +39,12 @@ export function FaucetTab() {
           {" · "}
           <a href="https://docs.unichain.org/docs/tools/faucets" target="_blank" rel="noreferrer">all faucets</a>
           . A tiny amount covers every step of the demo.
+        </p>
+      )}
+      {lowGas && (
+        <p className="callout warn-gas" role="status">
+          Your wallet has {Number(formatEther(gas.data!.value)).toPrecision(2)} {CHAIN.nativeCurrency.symbol} on {CHAIN_LABEL}, not
+          enough to pay for a mint. Get a little free test {CHAIN.nativeCurrency.symbol} from one of the faucets above first.
         </p>
       )}
       <div className="faucet">

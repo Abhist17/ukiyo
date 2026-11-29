@@ -24,6 +24,19 @@ export function FaucetTab() {
       <p className="fine">
         The demo pool trades two test tokens anyone can mint. They have no value. You also need a little {CHAIN.nativeCurrency.symbol} on {CHAIN_LABEL} for gas.
       </p>
+      {CHAIN.id === 1301 && (
+        <p className="fine">
+          No {CHAIN.nativeCurrency.symbol} there yet? Free test {CHAIN.nativeCurrency.symbol} for {CHAIN_LABEL}:{" "}
+          <a href="https://faucet.quicknode.com/unichain/sepolia" target="_blank" rel="noreferrer">QuickNode</a>
+          {" · "}
+          <a href="https://www.alchemy.com/faucets/unichain-sepolia" target="_blank" rel="noreferrer">Alchemy</a>
+          {" · "}
+          <a href="https://console.optimism.io/faucet" target="_blank" rel="noreferrer">Superchain faucet</a>
+          {" · "}
+          <a href="https://docs.unichain.org/docs/tools/faucets" target="_blank" rel="noreferrer">all faucets</a>
+          . A tiny amount covers every step of the demo.
+        </p>
+      )}
       <div className="faucet">
         {[
           { sym: "tBTC", addr: DEP!.btc, amount: "10" },

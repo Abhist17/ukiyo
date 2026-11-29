@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { Live, VaultLive } from "@/lib/useUkiyo";
-import { compactUsd, tickToPrice, usd } from "@/lib/chain";
+import { useAccountability, type Live, type VaultLive } from "@/lib/useUkiyo";
+import Link from "next/link";
+import { CHAIN, compactUsd, tickToPrice, usd } from "@/lib/chain";
 import { VaultPanel } from "./VaultPanel";
 import { narrate } from "@/lib/narrate";
 import { LiquidityChart } from "./LiquidityChart";
@@ -43,6 +44,7 @@ function Skill({ v }: { v: VaultLive }) {
 /** Curator vaults ranked live by Edge return, with the selected vault's deposit and redeem panel beside them. */
 export function VaultsTab({ live }: { live: Live }) {
   const [sel, setSel] = useState(0);
+  const acct = useAccountability(live.vaults).data;
   const [by, setBy] = useState<"return" | "edge" | "fees">("return");
   // what most dashboards rank by: every fee the sleeve earned, arbitrage fees included
   const feesOf = (v: VaultLive) => v.userFees + v.arbFees;
@@ -65,6 +67,13 @@ export function VaultsTab({ live }: { live: Live }) {
         {narrate(live.vaults, (v) => usd(v)).map((line) => (
           <p key={line.slice(0, 40)}>{line}</p>
         ))}
+        {CHAIN.id !== 31337 && (
+          <p className="narration-note">
+            Testnet replay: a bot drives BTC/USD 2024 prices through the pool and plays both the arbitrageurs and the
+            everyday traders, so this board shows the hook keeping score, not a verdict on these strategies. The verdict
+            from a real year of prices is on the <Link href="/research/">research page</Link>.
+          </p>
+        )}
       </div>
       <div className="kpis">
         <div className="kpi accent">
@@ -153,7 +162,11 @@ export function VaultsTab({ live }: { live: Live }) {
                     <td className="terms">
                       <span title="Performance fee on Edge above the high-water mark">{v.feeBps / 100}% fee</span>
                       <span title="LVR bond and the per-epoch loss budget it covers beyond">
-                        {v.bond > 0 ? `${compactUsd(v.bond)} bond` : "no bond"}
+                        {v.bond > 0
+                          ? `${compactUsd(v.bond)} bond`
+                          : (acct?.[v.i]?.penalties ?? 0) > 0
+                            ? `bond paid out`
+                            : "no bond"}
                       </span>
                     </td>
                     <td className="l">

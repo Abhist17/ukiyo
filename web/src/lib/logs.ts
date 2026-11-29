@@ -115,10 +115,6 @@ async function seedFromSnapshot() {
 let seeded = false;
 
 async function sync(pc: Client) {
-  if (!seeded) {
-    seeded = true;
-    await seedFromSnapshot();
-  }
   // found before the block range is fixed, so a vault launched in that range is already in the filter
   const [vaults, head] = await Promise.all([vaultAddresses(pc), pc.getBlockNumber()]);
   // a block behind the head: the public RPC is load-balanced, and a node a block behind could answer short
@@ -168,6 +164,14 @@ export function useVaultLogs() {
     enabled: !!pc && !!DEP,
     refetchInterval: 8000,
     queryFn: async () => {
+      // The first read answers from the shipped snapshot at once and catches up in the background, so the track
+      // record, bond payouts and Edge history show in a second rather than after every block since the deploy.
+      if (!seeded) {
+        seeded = true;
+        await seedFromSnapshot();
+        syncing ??= sync(pc!).finally(() => (syncing = undefined));
+        if (cache.logs.length > 0) return { logs: cache.logs, to: cache.to };
+      }
       syncing ??= sync(pc!).finally(() => (syncing = undefined));
       await syncing;
       return { logs: cache.logs, to: cache.to };

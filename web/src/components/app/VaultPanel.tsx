@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatEther, maxUint256, parseEther } from "viem";
 import { tokenAbi, vaultAbi } from "@/lib/abi";
 import { CHAIN, DEP, join, num, split, usd } from "@/lib/chain";
-import type { Live, VaultLive } from "@/lib/useUkiyo";
+import { useAccountability, type Live, type VaultLive } from "@/lib/useUkiyo";
 import { useTx } from "./useTx";
 import { useVaultLogs } from "@/lib/logs";
 import { TxStatus } from "./TxStatus";
@@ -35,6 +35,10 @@ export function VaultPanel({ v, live }: { v: VaultLive; live: Live }) {
   const pc = usePublicClient({ chainId: CHAIN.id });
   const tx = useTx();
   const [mode, setMode] = useState<"deposit" | "redeem">("deposit");
+  // bond penalties this vault has paid its depositors, from its events (a used-up bond reads 0, not "never posted")
+  const acct = useAccountability([v]).data?.[0];
+  const paid = acct?.penalties ?? 0;
+  const paidEpochs = acct?.penaltyEpochs ?? 0;
   const [btcIn, setBtcIn] = useState("");
   const [usdIn, setUsdIn] = useState("");
   const [sharesIn, setSharesIn] = useState("");
@@ -149,8 +153,14 @@ export function VaultPanel({ v, live }: { v: VaultLive; live: Live }) {
         </div>
         <div>
           <span>LVR bond</span>
-          <b>{v.bond > 0 ? usd(v.bond) : "none"}</b>
-          <small>{v.bond > 0 ? `pays you any epoch loss beyond ${v.budgetBps} bps of value` : "the curator has not posted a bond"}</small>
+          <b>{v.bond > 0 ? usd(v.bond) : paid > 0 ? "paid out" : "none"}</b>
+          <small>
+            {v.bond > 0
+              ? `pays you any epoch loss beyond ${v.budgetBps} bps of value${paid > 0 ? `; ${usd(paid)} paid to depositors so far` : ""}`
+              : paid > 0
+                ? `${usd(paid)} paid to depositors over ${paidEpochs} bad epoch${paidEpochs === 1 ? "" : "s"}; nothing left to cover the next`
+                : "the curator has not posted a bond"}
+          </small>
         </div>
       </div>
 

@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
-import { decodeEventLog, type Address, type Hex } from "viem";
-import { VAULT_EVENTS, decodeBig, historyPath } from "./vaultEvents";
+import type { Address } from "viem";
+import { INDEXER, VAULT_EVENTS, decodeBig, historyPath, indexerLogs } from "./vaultEvents";
 import { factoryAbi } from "./abi";
 import { CHAIN, DEP } from "./chain";
 
@@ -11,16 +11,10 @@ import { CHAIN, DEP } from "./chain";
 const MAX_SPAN = 1000n;
 /** Parallel chunk requests while catching up. */
 const PARALLEL = 4;
-/**
- * Blockscout's log API has no block-range cap, so the history since deployment comes back in a few requests instead
- * of one per 1,000 blocks (which grows by ~86 a day on a 1 s chain). The RPC then covers only the newest blocks.
- */
-const INDEXER: Record<number, string> = { 1301: "https://unichain-sepolia.blockscout.com/api" };
 /** Blocks below the head left to the RPC, in case the indexer lags it. */
 const INDEXER_MARGIN = 200n;
 /** A gap the RPC reads quickly by itself (a few requests); the indexer is asked only for more. */
 const RPC_ONLY_GAP = 5_000n;
-
 
 /** One vault event, flattened to what the app reads. */
 export interface VaultLog {
@@ -56,43 +50,9 @@ async function vaultAddresses(pc: Client): Promise<Address[]> {
   return [...DEP!.vaults.map((v) => v.address), ...launchedCache];
 }
 
-/** Every vault event of one address up to `to`, from the indexer, a page of up to 1,000 at a time. */
-async function fromIndexer(api: string, address: Address, from: bigint, to: bigint): Promise<VaultLog[]> {
-  const out: VaultLog[] = [];
-  for (let f = from; f <= to; ) {
-    const url = `${api}?module=logs&action=getLogs&address=${address}&fromBlock=${f}&toBlock=${to}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`indexer ${res.status}`);
-    const body = (await res.json()) as { status: string; message: string; result: { blockNumber: Hex; data: Hex; topics: (Hex | null)[] }[] };
-    if (body.status !== "1") {
-      if (/no logs/i.test(body.message)) break;
-      throw new Error(`indexer: ${body.message}`);
-    }
-    let last = f;
-    for (const l of body.result) {
-      const block = BigInt(l.blockNumber);
-      if (block > last) last = block;
-      try {
-        const topics = l.topics.filter((t): t is Hex => !!t) as [Hex, ...Hex[]];
-        const ev = decodeEventLog({ abi: VAULT_EVENTS, data: l.data, topics });
-        out.push({ vault: address, block, name: ev.eventName as VaultLog["name"], args: ev.args as Record<string, unknown> });
-      } catch {
-        // a share transfer or another event the app does not read
-      }
-    }
-    if (body.result.length < 1000) break;
-    if (last === f) {
-      f = last + 1n; // a whole page in one block: nothing more to split, move on
-      continue;
-    }
-    // a full page: carry on from its last block, dropping that block's logs first so none are read twice
-    const keep = out.filter((l) => l.block < last);
-    out.length = 0;
-    out.push(...keep);
-    f = last;
-  }
-  return out;
-}
+/** Every vault event of one address up to `to`, from the indexer (the shared reader in vaultEvents.ts). */
+const fromIndexer = (api: string, address: Address, from: bigint, to: bigint) =>
+  indexerLogs(api, address, from, to) as Promise<VaultLog[]>;
 
 /**
  * The vault events up to the last deploy, shipped with the site (scripts/history.mts writes it), so a visit only reads

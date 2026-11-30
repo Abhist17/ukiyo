@@ -531,6 +531,30 @@ contract UkiyoVaultTest is Test {
     // LVR bond
     // ------------------------------------------------------------------------------------------------------------
 
+    /// @notice No slash sandwich: a deposit requested just before a settlement that pays a bond penalty joins at the
+    ///         value after the penalty, so it captures none of it. The penalty goes to the depositors who carried the loss.
+    function test_aLastMinuteDepositCapturesNoneOfTheBondPenalty() public {
+        _deposit(alice, 100e18, 100e18);
+        _settle();
+        _postBond(1000e18);
+        _losingEpoch();
+        _deposit(bob, 100e18, 100e18); // the sandwich: in just before the penalty is paid
+        uint256 bondBefore = vault.bond();
+        _settle();
+        uint256 penalty = bondBefore - vault.bond();
+        assertGt(penalty, 0, "a penalty was paid");
+
+        (uint256 r0, uint256 r1) = vault.refunds(bob);
+        uint160 m = hook.referenceSqrtPrice();
+        uint256 paidIn = (100e18 - r1) + Math.mulDiv(Math.mulDiv(100e18 - r0, m, 1 << 96), m, 1 << 96);
+        uint256 bobNow = Math.mulDiv(vault.balanceOf(bob), vault.valueAtMark(), vault.totalSupply());
+        assertLe(bobNow, paidIn + 1e6, "the late depositor holds no more than it paid in");
+        uint256 aliceNow = Math.mulDiv(vault.balanceOf(alice), vault.valueAtMark(), vault.totalSupply());
+        assertGt(
+            aliceNow + 1e6, vault.valueAtMark() - bobNow, "the penalty stayed with the depositor who bore the loss"
+        );
+    }
+
     function test_bondPaysTheOvershootToDepositors() public {
         _deposit(alice, 10e18, 10e18);
         _settle(); // budget 0 from the start

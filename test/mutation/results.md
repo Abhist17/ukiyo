@@ -1,6 +1,6 @@
 # Mutation check
 
-31 of 31 planted bugs caught by `forge test`. Re-run with `python3 test/mutation/run.py`.
+33 of 33 planted bugs caught by `forge test`. Re-run with `python3 test/mutation/run.py`.
 
 | # | Contract | Planted bug | Result | First test to fail |
 | --- | --- | --- | --- | --- |
@@ -34,4 +34,6 @@
 | 28 | `UkiyoVault.sol` | anyone can force a curator in good standing into safe mode | caught | `test_safeModeNeedsALockedCurator` |
 | 29 | `UkiyoVault.sol` | safe mode moves capital at a price a transaction can set | caught | `test_safeModeRefusesAManipulatedPrice` |
 | 30 | `UkiyoVault.sol` | safe mode parks the vault in half a range, not full range | caught | `test_safeModeMovesALockedVaultToFullRange` |
-| 31 | `UkiyoSkillRouter.sol` | the skill router sends deposits to curators on probation or without their bond | caught | `test_routerSkipsASkilledCuratorOnceLocked` |
+| 31 | `UkiyoVault.sol` | the bond penalty is skipped at settlement (depositors are never paid) | caught | `test_bondPaysExactlyTheLossBeyondTheBudget` |
+| 32 | `UkiyoVault.sol` | a slash sandwich: deposits join before the penalty is paid, and share in it | caught | `test_aLastMinuteDepositCapturesNoneOfTheBondPenalty` |
+| 33 | `UkiyoSkillRouter.sol` | the skill router sends deposits to curators on probation or without their bond | caught | `test_routerSkipsASkilledCuratorOnceLocked` |

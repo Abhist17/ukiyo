@@ -98,6 +98,13 @@ MUTATIONS = [
      "safe mode moves capital at a price a transaction can set"),
     ("src/UkiyoVault.sol", "        hi = (TickMath.MAX_TICK / spacing) * spacing;", "        hi = (TickMath.MAX_TICK / spacing / 2) * spacing;",
      "safe mode parks the vault in half a range, not full range"),
+    ("src/UkiyoVault.sol", "        _applyBond(e, edgeDelta);\n        _chargePerformanceFee(e, edgeDelta);",
+     "        _chargePerformanceFee(e, edgeDelta);",
+     "the bond penalty is skipped at settlement (depositors are never paid)"),
+    ("src/UkiyoVault.sol",
+     "        _applyBond(e, edgeDelta);\n        _chargePerformanceFee(e, edgeDelta);\n        _updateEdgeIndex(e, edgeDelta, block.timestamp - started);\n\n        uint256 burned = _settleRedemptions(e, liq);\n        uint256 minted = _settleDeposits(e);",
+     "        _chargePerformanceFee(e, edgeDelta);\n        _updateEdgeIndex(e, edgeDelta, block.timestamp - started);\n\n        uint256 burned = _settleRedemptions(e, liq);\n        uint256 minted = _settleDeposits(e);\n        _applyBond(e, edgeDelta);",
+     "a slash sandwich: deposits join before the penalty is paid, and share in it"),
     # UkiyoSkillRouter
     ("src/UkiyoSkillRouter.sol", "            if (vaults[i].onProbation()) continue;", "",
      "the skill router sends deposits to curators on probation or without their bond"),

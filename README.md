@@ -60,9 +60,9 @@ Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and C
 7. **Live and measured.** The live board runs on Unichain Sepolia, with a bot replaying 2024 BTC prices through the
    pool (forwards, then backwards, so the price never jumps). The classifier was measured on 6,714 real Unichain
    swaps, and the README reports where it falls short.
-8. **Attacked by its own author.** [`SECURITY.md`](SECURITY.md) lists 12 findings from our own reviews, each fixed and
-   pinned by a test that fails without the fix. A [mutation check](test/mutation/results.md) plants 31 bugs one at a
-   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 31. And
+8. **Attacked by its own author.** [`SECURITY.md`](SECURITY.md) lists 13 findings from our own reviews, each fixed (or
+   ruled out by design) and pinned by a test that fails without it. A [mutation check](test/mutation/results.md) plants 33 bugs one at a
+   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 33. And
    `npm run verify:live` checks the live deployment against this repository and replays its books to the wei.
 9. **Developer kit.** [`sdk/`](sdk/) is a TypeScript SDK and `ukiyo` CLI: the scoreboard ranked any way, `explain <tx>`
    (how the hook booked a swap and why), Edge over any block range, a live feed, and the hook's maths ported to the
@@ -578,7 +578,7 @@ overstates in 25% of weeks.
 git clone --recurse-submodules https://github.com/Abhist17/ukiyo && cd ukiyo
 forge build
 ./demo.sh                           # everything below, then the live hook, in one command (--no-pause, --offline)
-forge test                          # 127 tests + 6 stateful invariants: unit, fuzz, integration, differential
+forge test                          # 128 tests + 6 stateful invariants: unit, fuzz, integration, differential
 cd sdk && npm install && npm test   # SDK and CLI: 14 tests, no network
 cd sdk && npm run verify:live       # the live deployment: bytecode = this repo, classification, books replayed to the wei
 forge test --isolate --match-test test_gas -vv
@@ -639,7 +639,7 @@ first swap look about 35k (two sleeves) to 135k (eight) dearer than it is in a r
 | Original Idea (30%) | A new primitive: curator skill measured on-chain, with no oracle, from the decomposition `LVR_true ≈ LVR_pool + arbitrage fees`. The [backtest](#what-the-backtest-found-and-why-the-obvious-formula-is-wrong) shows why the obvious formula fails and this one does not |
 | Unique Execution (25%) | Two marks per block, a priority-fee classifier and exact per-sleeve fee attribution, all inside the hook. Every rule that could flatter a curator is closed and tested: spike netting, anchoring, dual-measured re-ranging, the price guard ([Highlights](#highlights)) |
 | Impact (20%) | [Who it's for](#who-its-for-and-what-it-changes): fee income ranks the wrong curator first and hides a losing one, Edge does not. Depositors, curators and vault platforms each get something they cannot get today, live in vaults with an Edge-only performance fee, an LVR bond, a skill test, open launches and a skill-weighted router |
-| Functionality (15%) | 127 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
+| Functionality (15%) | 128 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
 | Security | [`THREAT_MODEL.md`](THREAT_MODEL.md): every actor's powers, mitigations and what is still open |
 | Presentation (10%) | Live app and landing page ([`web/`](web/)), demo video (≤ 5 min), [`SUBMISSION.md`](SUBMISSION.md) (what was built when, what is reused), [`FEEDBACK.md`](FEEDBACK.md) (developer feedback on v4), a one-page overview ([`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf)) and the [`ROADMAP.md`](ROADMAP.md) to real users |
 

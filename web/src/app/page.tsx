@@ -123,6 +123,10 @@ const FAQ = [
     a: "By the priority fee. On Unichain, priority ordering makes arbitrageurs bid for the top of the block. We measured this on 6,714 real Unichain swaps: today tips cluster around wallet defaults rather than separating informed flow, so on mainnet we recommend a 1 wei threshold and the README reports the remaining error.",
   },
   {
+    q: "How is this different from other ways to score curators?",
+    a: "Fee APR counts every fee, including the ones arbitrageurs pay while taking more than they pay. Fees minus LVR counts those fees twice. Scoring a curator against a passive twin in the same pool rewards timing, and gives a range that never moves a score of zero whether it suits the pool or not. Ukiyo asks where each curator's result came from: what ordinary traders paid, minus what arbitrage took, booked by the hook every block, and the curator's pay, bond and deposits all follow from it.",
+  },
+  {
     q: "Is there an oracle?",
     a: "No. The hook reads only the pool's own prices: the close of each block and the mark right after its first swap. Vault deposits are proportional, like a Uniswap v2 mint, so they need no price either.",
   },
@@ -232,7 +236,7 @@ export default function Home() {
             <div><b data-count>{e.edge.corr.toFixed(3)}</b><span>correlation with true P&amp;L</span></div>
             <div><b data-count>6 / 6</b><span>curators in the true order</span></div>
             <div><b>0</b><span>oracles or keepers</span></div>
-            <div><b data-count>127</b><span>tests + 6 stateful invariants</span></div>
+            <div><b data-count>128</b><span>tests + 6 stateful invariants</span></div>
           </div>
         </div>
       </section>

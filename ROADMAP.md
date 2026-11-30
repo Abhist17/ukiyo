@@ -7,7 +7,7 @@ and what it needs. Nothing below is built unless it says so.
 
 - **Built and live on Unichain Sepolia:** the hook, curator vaults (Edge-based fee, LVR bond that locks the curator out once used up, safe mode, skill test, probation),
   open launches with an optional per-vault deposit cap, the skill router, the Lens, the app, and a developer kit (TypeScript SDK and `ukiyo` CLI, its maths
-  matching the contracts to the wei). 127 tests and 6 stateful invariants, a differential fuzz test
+  matching the contracts to the wei). 128 tests and 6 stateful invariants, a differential fuzz test
   against an independent model, a threat model, and backtests on BTC/USD 2024 and on four years of ETH/USDT.
 - **Not yet:** audited, on mainnet, or used by a real curator. The four curators on the live board are bots replaying
   2024 prices.

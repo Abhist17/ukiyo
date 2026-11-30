@@ -4,6 +4,8 @@
 
 <p align="center"><b>An honest scoreboard for curated liquidity on Uniswap v4.</b></p>
 
+<p align="center">Built by Abhist · <a href="https://x.com/_abhist_">@_abhist_ on X</a> · <a href="https://ukiyo-ochre.vercel.app">live app</a></p>
+
 ![Ukiyo: rank liquidity curators by skill, not by luck](assets/hero.png)
 
 **The problem.** Curators manage Uniswap liquidity for depositors, and everyone ranks them by fee APR. But

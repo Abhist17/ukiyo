@@ -423,6 +423,7 @@ export default function Home() {
         <div className="wrap">
           <Logo size={20} />
           <span>Ukiyo 浮世 · Uniswap Hook Incubator, cohort 11</span>
+          <a href="https://x.com/_abhist_" target="_blank" rel="noreferrer">@_abhist_</a>
           <span style={{ marginLeft: "auto" }}>Unaudited hackathon code. Test tokens only.</span>
         </div>
       </footer>

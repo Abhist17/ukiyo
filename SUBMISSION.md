@@ -1,6 +1,6 @@
 # Submission notes
 
-**Ukiyo** · Uniswap Hook Incubator, cohort 11 · theme: *Active Management and Curation* · author: Abhist Kamle
+**Ukiyo** · Uniswap Hook Incubator, cohort 11 · theme: *Active Management and Curated Liquidity* · author: Abhist Kamle ([@_abhist_](https://x.com/_abhist_))
 
 An on-chain, oracle-free scoreboard for curated liquidity. Each curator runs a hook-owned position in a hook-exclusive
 pool, and the hook keeps a per-curator ledger, block by block: `Edge = user fees + user price impact − arbitrage loss`.
@@ -34,8 +34,25 @@ TypeScript and Python in it was written after that, in public commits. Nothing p
 | 26 Nov | Liquidity put back between marks can no longer be re-anchored, in the same range or a shifted one; impact section; this file and [`FEEDBACK.md`](FEEDBACK.md); an out-of-sample backtest on four years of ETH/USDT; [`ROADMAP.md`](ROADMAP.md); the one-page overview and the drawn explainer; wallets through RainbowKit, with WalletConnect for phones |
 | 27 Nov | The developer kit: [`sdk/`](sdk/), a TypeScript SDK and `ukiyo` CLI (scoreboard, `explain <tx>`, Edge over a period, live feed, the hook's maths to the wei), cross-checked against the Solidity by shared test vectors; [`IUkiyoEdge`](src/interfaces/IUkiyoEdge.sol) for contracts that read Edge; a Lighthouse and DevTools pass on the site (accessibility, best practices and SEO 100 on every page in both themes; the landing page down from 5.6 MB to 0.5 MB, because the app no longer re-reads the swap history on every visit) |
 | 28 Nov | A per-vault deposit cap that the factory can require of every launch, for a guarded pilot, live on Unichain Sepolia after a fresh deploy; `backtest/track_record.py` and a README section on how long a record takes to show skill; the docs corrected where they overstated (test counts, "never high", the live board's fee ranking) |
+| 29 Nov | The app shows a used-up LVR bond as paid out to depositors (how much, over how many epochs) instead of "never posted"; the live board says it is a testnet replay and links the real-price verdict; faucet links for test ETH; the explainer cut to nine slides |
+| 30 Nov | A warning before a wallet runs out of gas for a mint; vault history ships with each deploy through the block indexer, so the track record shows at once; the live deployment re-verified end to end (below) |
 
 `git log --reverse` shows the full history, one focused commit at a time.
+
+## Live evidence (Unichain Sepolia, 30 Nov 2026)
+
+What `cd sdk && npm run verify:live` and the explorer show against the live chain today:
+
+- Every deployed contract (hook, lens, factory, skill router, four vaults) is byte-for-byte this repository's code, and
+  the source is verified on Uniscan and Sourcify.
+- 560 swaps in 560 transactions over the last 2,000 blocks: every classification matches the transaction's real priority
+  fee (202 arbitrage, 358 user). In block 69,189,089, for example, the arbitrage tipped 0.006 gwei and is logged
+  `SwapClassified(isArbitrage: true)`; the user swaps after it paid no tip and are logged `false`.
+- 148 sleeve-blocks replayed independently from prices and liquidity alone: every ledger change matches the hook to the wei.
+- Since deployment the hook has charged curators about $594K of arbitrage loss and refused about $163K of arbitrage fees
+  as income (test tokens, driven by a bot replaying BTC/USD 2024).
+- The Tight Chaser vault's 10,000 tUSD LVR bond was paid to its depositors over three epochs whose loss went past its
+  budget (`BondPenalty` events), with no keeper and no oracle.
 
 ## What is reused, and credited
 

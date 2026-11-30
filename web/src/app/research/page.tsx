@@ -46,6 +46,7 @@ export default function Research() {
         <div className="wrap">
           <Logo size={20} />
           <span>Ukiyo · Uniswap Hook Incubator, cohort 11</span>
+          <a href="https://x.com/_abhist_" target="_blank" rel="noreferrer">@_abhist_</a>
           <span style={{ marginLeft: "auto" }}>Backtest figures, not live results.</span>
         </div>
       </footer>

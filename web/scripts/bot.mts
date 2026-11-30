@@ -35,7 +35,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia, foundry, unichainSepolia } from "viem/chains";
-import { hookAbi, vaultAbi, tokenAbi, routerAbi, autopilotAbi } from "../src/lib/abi.ts";
+import { hookAbi, vaultAbi, tokenAbi, routerAbi, autopilotAbi, incentivesAbi } from "../src/lib/abi.ts";
 
 const RPC = process.env.RPC_URL ?? "http://127.0.0.1:8545";
 const STEP_MS = Number(process.env.STEP_MS ?? 4000);
@@ -336,6 +336,18 @@ const lockedAt: Record<number, number> = {};
 /** Curator strategies, run as the vaults' curator. */
 async function curate(h: number, tick: number, price: number) {
   await autopilotScan().catch(() => {});
+  // the demo incentive program pays for new Edge only; anyone may trigger its claim, once a replay day here
+  if (dep.incentives && h % 24 === 12) {
+    try {
+      const owed = await pc.readContract({ address: dep.incentives, abi: incentivesAbi, functionName: "claimable" });
+      if (owed > 0n) {
+        await pc.waitForTransactionReceipt({ hash: await main.writeContract({ address: dep.incentives, abi: incentivesAbi, functionName: "claim" }) });
+        console.log(`  incentives: paid ${formatEther(owed)} tUSD for new Edge`);
+      }
+    } catch (e) {
+      console.log(`  incentives: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message}`);
+    }
+  }
   for (const [i, v] of vaults.entries()) {
     const s = await pc.readContract({ address: hook, abi: hookAbi, functionName: "sleeve", args: [BigInt(i)] });
     const locked = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "onProbation" });

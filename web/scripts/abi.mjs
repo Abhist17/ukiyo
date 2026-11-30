@@ -10,6 +10,7 @@ const WANT = {
   skillRouterAbi: "UkiyoSkillRouter.sol/UkiyoSkillRouter.json",
   lensAbi: "UkiyoLens.sol/UkiyoLens.json",
   autopilotAbi: "UkiyoAutopilot.sol/UkiyoAutopilot.json",
+  incentivesAbi: "EdgeIncentives.sol/EdgeIncentives.json",
   tokenAbi: "MockERC20.sol/MockERC20.json",
   routerAbi: "PoolSwapTest.sol/PoolSwapTest.json",
 };

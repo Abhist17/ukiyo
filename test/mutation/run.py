@@ -116,6 +116,12 @@ MUTATIONS = [
     ("src/UkiyoAutopilot.sol", "            return (amount0, amount1); // every curator in the plan is locked out: hand the tokens back",
      "            return (0, 0); // every curator in the plan is locked out: hand the tokens back",
      "with no curator open, the proceeds stay stuck in the autopilot"),
+    # EdgeIncentives (the example integration)
+    ("src/examples/EdgeIncentives.sol", "        paidUpTo = e;\n", "",
+     "an incentive program pays twice for the same Edge"),
+    ("src/examples/EdgeIncentives.sol", "        if (e <= paidUpTo) return 0;\n        // e > paidUpTo, so the difference is positive\n        // forge-lint: disable-next-line(unsafe-typecast)\n        uint256 gain",
+     "        if (e == paidUpTo) return 0;\n        // e > paidUpTo, so the difference is positive\n        // forge-lint: disable-next-line(unsafe-typecast)\n        uint256 gain",
+     "an incentive program pays for a losing stretch"),
     # UkiyoSkillRouter
     ("src/UkiyoSkillRouter.sol", "            if (vaults[i].onProbation()) continue;", "",
      "the skill router sends deposits to curators on probation or without their bond"),

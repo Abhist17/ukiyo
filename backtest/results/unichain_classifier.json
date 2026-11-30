@@ -1,0 +1,207 @@
+{
+  "swaps": 11399,
+  "public_routers": [
+    "0x111111125421ca6dc452d289314280a0f8842a65",
+    "0x6131b5fae19ea4f9d964eac0408e4408b66337b5",
+    "0xcba5574597ad00ea250fd106dab4fc7461949635",
+    "0xd1b797d92d87b688193a2b976efc8d577d204343",
+    "0xe3dab8bf5187f9b4e8e89ff5414d7cf71e2c82e1",
+    "0xef740bf23acae26f6492b10de645d6b98dc8eaf3"
+  ],
+  "measured": {
+    "12s": {
+      "swaps": 11390,
+      "informed": 2469,
+      "informed_share": 0.2168
+    },
+    "60s": {
+      "swaps": 11390,
+      "informed": 4759,
+      "informed_share": 0.4178
+    }
+  },
+  "rules": {
+    "tip >= 1 wei": {
+      "12s": {
+        "missed": 0.0053,
+        "missed_fee_weighted": 0.0036,
+        "dropped": 0.9952,
+        "dropped_fee_weighted": 0.9962
+      },
+      "60s": {
+        "missed": 0.0046,
+        "missed_fee_weighted": 0.0033,
+        "dropped": 0.9949,
+        "dropped_fee_weighted": 0.996
+      }
+    },
+    "tip >= 250,001 wei": {
+      "12s": {
+        "missed": 0.2134,
+        "missed_fee_weighted": 0.0944,
+        "dropped": 0.7108,
+        "dropped_fee_weighted": 0.8551
+      },
+      "60s": {
+        "missed": 0.2454,
+        "missed_fee_weighted": 0.1305,
+        "dropped": 0.7076,
+        "dropped_fee_weighted": 0.8711
+      }
+    },
+    "tip >= 1,000,001 wei": {
+      "12s": {
+        "missed": 0.2357,
+        "missed_fee_weighted": 0.1106,
+        "dropped": 0.6662,
+        "dropped_fee_weighted": 0.8108
+      },
+      "60s": {
+        "missed": 0.2669,
+        "missed_fee_weighted": 0.1454,
+        "dropped": 0.6547,
+        "dropped_fee_weighted": 0.8182
+      }
+    },
+    "tip >= 2,000,000 wei": {
+      "12s": {
+        "missed": 0.2649,
+        "missed_fee_weighted": 0.126,
+        "dropped": 0.6125,
+        "dropped_fee_weighted": 0.7532
+      },
+      "60s": {
+        "missed": 0.3127,
+        "missed_fee_weighted": 0.1709,
+        "dropped": 0.6044,
+        "dropped_fee_weighted": 0.7575
+      }
+    },
+    "tip >= 5,000,000 wei": {
+      "12s": {
+        "missed": 0.4467,
+        "missed_fee_weighted": 0.1994,
+        "dropped": 0.3663,
+        "dropped_fee_weighted": 0.5885
+      },
+      "60s": {
+        "missed": 0.5369,
+        "missed_fee_weighted": 0.2922,
+        "dropped": 0.3665,
+        "dropped_fee_weighted": 0.6074
+      }
+    },
+    "tip >= 10,000,000 wei": {
+      "12s": {
+        "missed": 0.5828,
+        "missed_fee_weighted": 0.2815,
+        "dropped": 0.2237,
+        "dropped_fee_weighted": 0.447
+      },
+      "60s": {
+        "missed": 0.6913,
+        "missed_fee_weighted": 0.4183,
+        "dropped": 0.2348,
+        "dropped_fee_weighted": 0.4859
+      }
+    },
+    "tip >= 15,000,000 wei": {
+      "12s": {
+        "missed": 0.6626,
+        "missed_fee_weighted": 0.3484,
+        "dropped": 0.1548,
+        "dropped_fee_weighted": 0.3578
+      },
+      "60s": {
+        "missed": 0.7668,
+        "missed_fee_weighted": 0.4996,
+        "dropped": 0.1665,
+        "dropped_fee_weighted": 0.4025
+      }
+    },
+    "tip >= 50,000,000 wei": {
+      "12s": {
+        "missed": 0.8805,
+        "missed_fee_weighted": 0.5984,
+        "dropped": 0.0408,
+        "dropped_fee_weighted": 0.1612
+      },
+      "60s": {
+        "missed": 0.933,
+        "missed_fee_weighted": 0.7405,
+        "dropped": 0.0513,
+        "dropped_fee_weighted": 0.2128
+      }
+    },
+    "first swap of the block": {
+      "12s": {
+        "missed": 0.3584,
+        "missed_fee_weighted": 0.4373,
+        "dropped": 0.7492,
+        "dropped_fee_weighted": 0.7853
+      },
+      "60s": {
+        "missed": 0.2847,
+        "missed_fee_weighted": 0.3292,
+        "dropped": 0.7335,
+        "dropped_fee_weighted": 0.7567
+      }
+    },
+    "sender is not a public router": {
+      "12s": {
+        "missed": 0.0016,
+        "missed_fee_weighted": 0.0245,
+        "dropped": 0.985,
+        "dropped_fee_weighted": 0.9759
+      },
+      "60s": {
+        "missed": 0.004,
+        "missed_fee_weighted": 0.0171,
+        "dropped": 0.9821,
+        "dropped_fee_weighted": 0.9699
+      }
+    },
+    "sender is not a public router, or tip >= 10,000,000 wei": {
+      "12s": {
+        "missed": 0.0012,
+        "missed_fee_weighted": 0.0007,
+        "dropped": 0.9853,
+        "dropped_fee_weighted": 0.9769
+      },
+      "60s": {
+        "missed": 0.0038,
+        "missed_fee_weighted": 0.001,
+        "dropped": 0.9825,
+        "dropped_fee_weighted": 0.9712
+      }
+    },
+    "tip >= 1,000,001 wei, or first of the block": {
+      "12s": {
+        "missed": 0.0644,
+        "missed_fee_weighted": 0.0257,
+        "dropped": 0.9028,
+        "dropped_fee_weighted": 0.9906
+      },
+      "60s": {
+        "missed": 0.0662,
+        "missed_fee_weighted": 0.0201,
+        "dropped": 0.8928,
+        "dropped_fee_weighted": 0.9904
+      }
+    },
+    "tip >= 10,000,000 wei, or first of the block": {
+      "12s": {
+        "missed": 0.1628,
+        "missed_fee_weighted": 0.0681,
+        "dropped": 0.8201,
+        "dropped_fee_weighted": 0.9331
+      },
+      "60s": {
+        "missed": 0.1624,
+        "missed_fee_weighted": 0.0744,
+        "dropped": 0.8139,
+        "dropped_fee_weighted": 0.9386
+      }
+    }
+  }
+}

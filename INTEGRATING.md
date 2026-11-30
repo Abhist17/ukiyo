@@ -86,6 +86,14 @@ anyone may call `enterSafeMode()` on it: the vault moves to a passive full-range
 set. It reverts with `NotLocked` for a curator in good standing and `AlreadySafe` once the vault is at full range. A
 keeper can watch `Probation` and `BondExhausted` and call it right after.
 
+## Example: pay incentives for skill, not volume
+
+[`src/examples/EdgeIncentives.sol`](src/examples/EdgeIncentives.sol) is about 60 lines and imports only
+`IUkiyoEdge`. A sponsor funds it with a reward token, and it pays one curator `rewardPerEdge` for every unit of new Edge:
+nothing for volume, nothing for a losing stretch, nothing twice (a high-water mark on Edge). Today's liquidity mining
+pays for volume, which is what arbitrage generates. A live instance at `0xbD72539FcA6eb1e464568A5FAb969222e5109996` matches 10% of the Vol Adaptive
+curator's new Edge in tUSD; anyone may call `claim()`.
+
 ## Autopilot
 
 [`UkiyoAutopilot`](src/UkiyoAutopilot.sol) at `0xf56953f0283aec96B1017957A8A583381ac5112B`. A depositor calls `setPlan(vaults)` (the curators it is happy to

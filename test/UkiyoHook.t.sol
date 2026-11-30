@@ -23,6 +23,8 @@ import {PoolModifyLiquidityTest} from "v4-core/src/test/PoolModifyLiquidityTest.
 import {UkiyoHook} from "../src/UkiyoHook.sol";
 import {EdgeMath} from "../src/libraries/EdgeMath.sol";
 import {IUkiyoEdge} from "../src/interfaces/IUkiyoEdge.sol";
+import {EdgeIncentives} from "../src/examples/EdgeIncentives.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @notice End-to-end tests of the Ukiyo meter against the canonical PoolManager bytecode.
 contract UkiyoHookTest is Test {
@@ -420,6 +422,26 @@ contract UkiyoHookTest is Test {
             assertEq(e.sleeveManager(i), hook.sleeveManager(i));
             assertGt(a.userFees + a.arbLoss, 0); // the swaps above did book something
         }
+    }
+
+    /// @notice The example integration pays a curator from the live hook's Edge: users' round trips earn it fees, and
+    ///         the program pays for exactly that new Edge.
+    function test_edgeIncentivesPayFromTheHook() public {
+        _nextBlock();
+        _swapTo(_atTick(30), ARB_TIP); // the block's mark
+        MockERC20 rwd = new MockERC20("Reward", "RWD", 18);
+        EdgeIncentives program =
+            new EdgeIncentives(IUkiyoEdge(address(hook)), IERC20(address(rwd)), 0, address(0xC0FFEE), 1e18);
+        rwd.mint(address(program), 1e30);
+        int256 start = program.paidUpTo();
+        _swapTo(_atTick(90), USER_TIP); // users trade up and most of the way back: fees, and a little impact
+        _swapTo(_atTick(32), USER_TIP);
+        _nextBlock();
+        _swapTo(_atTick(30), ARB_TIP); // arbitrage reverts the impact, in the LPs' favour
+        int256 gain = hook.edge(0) - start;
+        assertGt(gain, 0, "the users' fees are new Edge");
+        assertEq(program.claim(), uint256(gain), "paid exactly for it");
+        assertEq(rwd.balanceOf(address(0xC0FFEE)), uint256(gain));
     }
 
     /// @notice A re-ranged sleeve is measured from the price at which it changed, not from the older global mark.

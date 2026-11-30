@@ -27,7 +27,7 @@ Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and C
 **Live:** [ukiyo-ochre.vercel.app](https://ukiyo-ochre.vercel.app) · Unichain Sepolia hook
 [`0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0`](https://sepolia.uniscan.xyz/address/0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0) · **Reviewing?** Start with
 [`REVIEWERS.md`](REVIEWERS.md) (the short path). **Integrating?** [`INTEGRATING.md`](INTEGRATING.md). **Built when?**
-[`SUBMISSION.md`](SUBMISSION.md). **Feedback on v4:** [`FEEDBACK.md`](FEEDBACK.md). **One page, no maths:**
+[Built during the hookathon](#built-during-the-hookathon). **One page, no maths:**
 [`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf). **Drawn explainer** (open at excalidraw.com):
 [`pitch/ukiyo-explainer.excalidraw`](pitch/ukiyo-explainer.excalidraw), or as slides:
 [`pitch/ukiyo-explainer.pdf`](pitch/ukiyo-explainer.pdf). **What's next:** [`ROADMAP.md`](ROADMAP.md). **Building on it?**
@@ -63,10 +63,13 @@ Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and C
    pool (forwards, then backwards, so the price never jumps). The classifier was measured on 6,714 real Unichain
    swaps, and the README reports where it falls short.
 8. **Attacked by its own author.** [`SECURITY.md`](SECURITY.md) lists 13 findings from our own reviews, each fixed (or
-   ruled out by design) and pinned by a test that fails without it. A [mutation check](test/mutation/results.md) plants 37 bugs one at a
-   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 37. And
+   ruled out by design) and pinned by a test that fails without it. A [mutation check](test/mutation/results.md) plants 39 bugs one at a
+   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 39. And
    `npm run verify:live` checks the live deployment against this repository and replays its books to the wei.
-9. **Developer kit.** [`sdk/`](sdk/) is a TypeScript SDK and `ukiyo` CLI: the scoreboard ranked any way, `explain <tx>`
+9. **Built to be built on.** [`EdgeIncentives`](src/examples/EdgeIncentives.sol), about 60 lines over
+   [`IUkiyoEdge`](src/interfaces/IUkiyoEdge.sol), pays liquidity incentives for new Edge only: a sponsor rewards skill
+   instead of the volume arbitrage generates. One runs live on Unichain Sepolia ([INTEGRATING](INTEGRATING.md)).
+10. **Developer kit.** [`sdk/`](sdk/) is a TypeScript SDK and `ukiyo` CLI: the scoreboard ranked any way, `explain <tx>`
    (how the hook booked a swap and why), Edge over any block range, a live feed, and the hook's maths ported to the
    wei. Foundry replays 400 SDK-generated vectors through `EdgeMath` and requires identical results
    ([Developer kit](#developer-kit-sdk-and-cli)). Contracts can read Edge through
@@ -520,6 +523,27 @@ marks, the impact credit, and fees split by tip. The pool has no Ukiyo hook; not
   arbitrage) takes the low end. This is the measurement below, seen through a real ledger.
 - Anyone can run it on any pool: `ukiyo pool --pool <id> --hours 24` ([SDK](#developer-kit-sdk-and-cli)).
 
+### Telling arbitrage from users on real Unichain flow (calibrated on the same day)
+
+[`backtest/unichain_classifier.py`](backtest/unichain_classifier.py) scores each rule against an independent label on
+the same 11,399 swaps: a swap is informed when its trader is in profit at the pool's own price 12 blocks later,
+fee included (22% were). Weighted by fees, which is what moves Edge:
+
+| Rule | Informed fees it calls user fees (Edge reads high) | User fees it calls arbitrage (Edge reads low) |
+| --- | --- | --- |
+| Tip ≥ 1 wei (the setting Ukiyo recommends) | 0.4% | 99.6% |
+| Tip above the most common wallet default (1,000,000 wei) | 11.1% | 81.1% |
+| Tip ≥ 0.01 gwei | 28.1% | 44.7% |
+| Sender is not a public router (Uniswap's Universal Router) | 2.5% | 97.6% |
+| First swap of the block | 43.7% | 78.5% |
+
+- **No on-chain signal separates them per swap on today's Unichain.** Tips cluster at wallet defaults, and the busiest
+  senders are unpublished contracts that carry both kinds (19–45% of their swaps informed), while the Universal
+  Router's swaps are almost all uninformed (2%).
+- **So Ukiyo runs at 1 wei on mainnet.** It lets through 0.4% of informed fees: Edge essentially never reads high. The
+  price is that most user fees are dropped, so mainnet Edge is a lower bound; the table above shows the range up to a
+  0.01 gwei cutoff. This is the rule *when in doubt, arbitrage* doing what it was built to do.
+
 ## Does the priority fee identify arbitrage on Unichain? (measured, not assumed)
 
 The classifier assumes arbitrageurs bid higher priority fees than users. We checked that on real flow:
@@ -581,7 +605,7 @@ overstates in 25% of weeks.
 git clone --recurse-submodules https://github.com/Abhist17/ukiyo && cd ukiyo
 forge build
 ./demo.sh                           # everything below, then the live hook, in one command (--no-pause, --offline)
-forge test                          # 132 tests + 6 stateful invariants: unit, fuzz, integration, differential
+forge test                          # 136 tests + 6 stateful invariants: unit, fuzz, integration, differential
 cd sdk && npm install && npm test   # SDK and CLI: 14 tests, no network
 cd sdk && npm run verify:live       # the live deployment: bytecode = this repo, classification, books replayed to the wei
 forge test --isolate --match-test test_gas -vv
@@ -642,9 +666,9 @@ first swap look about 35k (two sleeves) to 135k (eight) dearer than it is in a r
 | Original Idea (30%) | A new primitive: curator skill measured on-chain, with no oracle, from the decomposition `LVR_true ≈ LVR_pool + arbitrage fees`. The [backtest](#what-the-backtest-found-and-why-the-obvious-formula-is-wrong) shows why the obvious formula fails and this one does not |
 | Unique Execution (25%) | Two marks per block, a priority-fee classifier and exact per-sleeve fee attribution, all inside the hook. Every rule that could flatter a curator is closed and tested: spike netting, anchoring, dual-measured re-ranging, the price guard ([Highlights](#highlights)) |
 | Impact (20%) | [Who it's for](#who-its-for-and-what-it-changes): fee income ranks the wrong curator first and hides a losing one, Edge does not. Depositors, curators and vault platforms each get something they cannot get today, live in vaults with an Edge-only performance fee, an LVR bond, a skill test, open launches and a skill-weighted router |
-| Functionality (15%) | 132 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
+| Functionality (15%) | 136 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
 | Security | [`THREAT_MODEL.md`](THREAT_MODEL.md): every actor's powers, mitigations and what is still open |
-| Presentation (10%) | Live app and landing page ([`web/`](web/)), demo video (≤ 5 min), [`SUBMISSION.md`](SUBMISSION.md) (what was built when, what is reused), [`FEEDBACK.md`](FEEDBACK.md) (developer feedback on v4), a one-page overview ([`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf)) and the [`ROADMAP.md`](ROADMAP.md) to real users |
+| Presentation (10%) | Live app and landing page ([`web/`](web/)), demo video (≤ 5 min), [what was built when](#built-during-the-hookathon), a one-page overview ([`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf)) and the [`ROADMAP.md`](ROADMAP.md) to real users |
 
 ## Partner integrations
 
@@ -702,6 +726,24 @@ No partner integrations.
 - The hook owner sets the classifier threshold, and with it every curator's Edge and fee. Raising it waits 2 days so
   depositors can leave first; lowering (stricter) applies at once. See [`THREAT_MODEL.md`](THREAT_MODEL.md).
 - Unaudited hackathon code.
+
+## Built during the hookathon
+
+The hookathon ran from 16 Nov 2026. This repository's first commit is from 19 Nov, and every line in it was written
+after that, in public commits (`git log --reverse`). Reused code is only the pinned dependencies, listed under Credits.
+
+| Date | Built |
+| --- | --- |
+| 19 Nov | The backtest (LVR decomposition on BTC/USD 2024), `EdgeMath`, the metering hook, first tests |
+| 20 Nov | Priority fees measured on 6,714 real Unichain swaps; curator vaults with an Edge-only fee, high-water mark and LVR bond; the replay bot; the app |
+| 21 Nov | Live on Unichain Sepolia; the stateful invariant suite; site on Vercel |
+| 22 Nov | Added liquidity anchored where it joins; fees net of the protocol fee; differential fuzz with liquidity changes |
+| 23–24 Nov | The Edge index, the skill t-test and probation; `UkiyoFactory`, `UkiyoSkillRouter`, `UkiyoLens`; fixes from a full security review |
+| 25–26 Nov | Spike-netted marks; re-anchoring closed; an out-of-sample backtest on four years of ETH |
+| 27 Nov | The SDK and `ukiyo` CLI, cross-checked against the Solidity by shared vectors; `IUkiyoEdge` |
+| 28 Nov | A per-vault deposit cap for a guarded pilot; how long a track record takes to show skill |
+| 29 Nov | The app shows bond payouts; faucet links; the explainer cut to nine slides |
+| 30 Nov | A used-up bond locks the curator out; safe mode; `UkiyoAutopilot`; the mutation check; Ukiyo's rules on a real day of Unichain trading and the classifier calibrated on it; `EdgeIncentives` |
 
 ## Credits
 

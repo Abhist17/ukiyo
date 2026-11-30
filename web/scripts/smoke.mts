@@ -84,10 +84,12 @@ const r2 = await send({ address: v, abi: vaultAbi, functionName: "requestRedeem"
 const e1 = await pc.readContract({ address: v, abi: vaultAbi, functionName: "epoch" });
 ok("redemption requested", r2.status === "success", `epoch ${e1}`);
 ok("epoch settled", await waitEpoch(e1));
-const usdBefore = await pc.readContract({ address: dep.usd, abi: tokenAbi, functionName: "balanceOf", args: [me.address] });
 const r3 = await send({ address: v, abi: vaultAbi, functionName: "claimRedemption", args: [e1] });
-const usdAfter = await pc.readContract({ address: dep.usd, abi: tokenAbi, functionName: "balanceOf", args: [me.address] });
-ok("redemption claimed", r3.status === "success" && usdAfter > usdBefore, `+${formatEther(usdAfter - usdBefore)} tUSD`);
+// read the balances at the claim's own block and the one before (a load-balanced RPC can answer from a node behind)
+const bal = (t: Hex, blockNumber: bigint) => pc.readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [me.address], blockNumber });
+const got0 = (await bal(dep.btc, r3.blockNumber)) - (await bal(dep.btc, r3.blockNumber - 1n));
+const got1 = (await bal(dep.usd, r3.blockNumber)) - (await bal(dep.usd, r3.blockNumber - 1n));
+ok("redemption claimed", r3.status === "success" && got0 + got1 > 0n, `+${formatEther(got0)} tBTC, +${formatEther(got1)} tUSD`);
 
 console.log(failed ? `\n${failed} step(s) FAILED` : "\nEvery step of the judge's path works on the live deployment.");
 process.exit(failed ? 1 : 0);

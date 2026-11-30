@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 import {V4PoolManagerDeployer} from "hookmate/artifacts/V4PoolManager.sol";
@@ -606,6 +606,92 @@ contract UkiyoVaultTest is Test {
         v.requestDeposit(1e18, 1e18);
     }
 
+    // ------------------------------------------------------------------------------------------------------------
+    // Safe mode: the circuit breaker
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// @dev A vault whose bond a losing epoch has just used up, so its curator is locked out.
+    function _lockedVault() internal returns (UkiyoVault v) {
+        v = _vaultWith(0, 0);
+        vm.prank(alice);
+        v.requestDeposit(100e18, 100e18);
+        _settleVault(v);
+        _postBondTo(v, 1e9);
+        _losingEpoch();
+        _settleVault(v);
+        assertTrue(v.onProbation(), "locked");
+    }
+
+    /// @notice Once the curator is locked out, anyone can move the vault to a passive full-range position; the
+    ///         curator still cannot move it back until the lock ends.
+    function test_safeModeMovesALockedVaultToFullRange() public {
+        UkiyoVault v = _lockedVault();
+        uint256 id = v.sleeveId();
+        int24 lo = (TickMath.MIN_TICK / SPACING) * SPACING;
+        int24 hi = (TickMath.MAX_TICK / SPACING) * SPACING;
+        vm.prank(stranger);
+        v.enterSafeMode();
+        UkiyoHook.Sleeve memory s = hook.sleeve(id);
+        assertEq(s.tickLower, lo, "full range, low side");
+        assertEq(s.tickUpper, hi, "full range, high side");
+        assertGt(s.liquidity, 0, "the capital is back in the pool, passively");
+        (uint256 r0, uint256 r1) = v.reserved();
+        assertGe(token0.balanceOf(address(v)), r0, "solvent in token0");
+        assertGe(token1.balanceOf(address(v)), r1 + v.bond(), "solvent in token1");
+
+        vm.prank(curator);
+        vm.expectRevert(abi.encodeWithSelector(UkiyoVault.BondNotPostedBack.selector, 1e9));
+        v.rebalance(-500, 500);
+        vm.prank(stranger);
+        vm.expectRevert(UkiyoVault.AlreadySafe.selector);
+        v.enterSafeMode();
+
+        // the lock lifted, the curator manages again
+        _postBondTo(v, 1e9);
+        vm.prank(curator);
+        v.rebalance(-500, 500);
+        assertEq(hook.sleeve(id).tickLower, -500);
+    }
+
+    /// @notice Safe mode is not for a curator in good standing.
+    function test_safeModeNeedsALockedCurator() public {
+        UkiyoVault v = _vaultWith(0, 0);
+        vm.prank(alice);
+        v.requestDeposit(100e18, 100e18);
+        _settleVault(v);
+        vm.prank(stranger);
+        vm.expectRevert(UkiyoVault.NotLocked.selector);
+        v.enterSafeMode();
+    }
+
+    /// @notice A drawdown probation unlocks safe mode too.
+    function test_safeModeAfterADrawdown() public {
+        UkiyoVault v = _vaultWith(1, 0); // a 0.01% drawdown
+        vm.prank(alice);
+        v.requestDeposit(100e18, 100e18);
+        _settleVault(v);
+        for (uint256 i; i < 3; ++i) {
+            _losingEpoch();
+        }
+        _settleVault(v);
+        assertTrue(v.onProbation());
+        vm.prank(stranger);
+        v.enterSafeMode();
+        assertEq(hook.sleeve(v.sleeveId()).tickLower, (TickMath.MIN_TICK / SPACING) * SPACING);
+    }
+
+    /// @notice Safe mode moves capital only at a price no transaction can set, like every other vault action.
+    function test_safeModeRefusesAManipulatedPrice() public {
+        _backgroundLiquidity(1e21);
+        UkiyoVault v = _lockedVault();
+        vm.roll(vm.getBlockNumber() + 1);
+        uint160 fair = hook.sqrtPriceX96();
+        _arb(false, 30e18);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(UkiyoVault.PriceOffMark.selector, hook.sqrtPriceX96(), fair));
+        v.enterSafeMode();
+    }
+
     /// @notice The bond to post back is at least `minBond`, even when less than that was left when it ran out.
     function test_usedUpBondMustBePostedBackToAtLeastTheMinimum() public {
         UkiyoVault v = _vaultWith(0, 5e9);
@@ -641,6 +727,41 @@ contract UkiyoVaultTest is Test {
         token1.approve(address(v), amount);
         v.postBond(amount);
         vm.stopPrank();
+    }
+
+    /// @notice A loss past the budget pays exactly the part beyond it: not nothing, not the whole loss.
+    function test_bondPaysExactlyTheLossBeyondTheBudget() public {
+        _deposit(alice, 10e18, 10e18);
+        _settle();
+        _postBond(1000e18);
+        _losingEpoch();
+        uint256 l1 = uint256(-_epochEdge());
+        // a budget of about 70% of a typical epoch's loss, so the next loss lands between the budget and twice it
+        uint256 bps = l1 * 7000 / vault.valueAtMark() + 1;
+        vm.prank(curator);
+        vault.setLvrBudget(bps);
+        _settle();
+        uint256 bondBefore = vault.bond();
+        _losingEpoch();
+        uint256 loss = uint256(-_epochEdge());
+        uint256 budget = vault.valueAtMark() * vault.lvrBudgetBps() / 10_000;
+        assertGt(loss, budget, "past the budget");
+        assertLt(loss, 2 * budget, "but within twice it");
+        vm.recordLogs();
+        _settle();
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 overshoot;
+        uint256 penalty;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].topics[0] == UkiyoVault.BondPenalty.selector) {
+                (overshoot, penalty) = abi.decode(logs[i].data, (uint256, uint256));
+            }
+        }
+        assertGt(penalty, 0, "a loss past the budget is paid");
+        assertEq(penalty, overshoot, "all of the overshoot, while the bond covers it");
+        assertLt(penalty, loss, "but only the part beyond the budget");
+        assertApproxEqRel(penalty, loss - budget, 0.05e18, "about the loss less the budget (valued at the next mark)");
+        assertEq(vault.bond(), bondBefore - penalty);
     }
 
     function test_lossesWithinTheBudgetCostNothing() public {
@@ -1175,6 +1296,37 @@ contract UkiyoVaultTest is Test {
         assertGt(score[0] + score[1], 0, "some curator has shown skill");
         assertEq(w[0] + w[1], 10_000);
         assertApproxEqAbs(w[0], score[0] * 10_000 / (score[0] + score[1]), 1, "in proportion to the skill test");
+    }
+
+    /// @notice A curator with a strong skill test still gets nothing once its bond is used up.
+    function test_routerSkipsASkilledCuratorOnceLocked() public {
+        UkiyoVault tight = _vaultWith(0, 0);
+        (UkiyoSkillRouter r, UkiyoVault[] memory list) = _router(tight);
+        vm.startPrank(alice);
+        vault.requestDeposit(100e18, 100e18);
+        tight.requestDeposit(100e18, 100e18);
+        vm.stopPrank();
+        vm.warp(vault.epochEndsAt());
+        vault.settleEpoch();
+        tight.settleEpoch();
+        for (uint256 i; i < 4; ++i) {
+            _winningEpoch();
+            vm.warp(vault.epochEndsAt());
+            vm.roll(vm.getBlockNumber() + 1);
+            vault.settleEpoch();
+            tight.settleEpoch();
+        }
+        _postBondTo(tight, 1e9);
+        _losingEpoch();
+        vm.warp(vault.epochEndsAt());
+        vm.roll(vm.getBlockNumber() + 1);
+        vault.settleEpoch();
+        tight.settleEpoch();
+        assertGt(tight.bondRequired(), 0, "its bond is used up");
+        assertGt(tight.edgeTStat(), 0, "and its skill test still reads positive");
+        uint256[] memory w = r.weights(list);
+        assertEq(w[1], 0, "nothing to it all the same");
+        assertEq(w[0], 10_000);
     }
 
     /// @notice A curator on probation gets none of a new deposit.

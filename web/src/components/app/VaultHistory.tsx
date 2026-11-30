@@ -4,7 +4,7 @@ import { useVaultLogs, type VaultLog } from "@/lib/logs";
 import { num, tickToPrice, usd } from "@/lib/chain";
 import type { VaultLive } from "@/lib/useUkiyo";
 
-const SHOWN: VaultLog["name"][] = ["EpochSettled", "PerformanceFee", "BondPenalty", "Rebalanced"];
+const SHOWN: VaultLog["name"][] = ["EpochSettled", "PerformanceFee", "BondPenalty", "Rebalanced", "BondExhausted", "BondRestored", "SafeMode"];
 
 function line(l: VaultLog): { icon: string; tone: "pos" | "neg" | ""; text: string } {
   const a = l.args;
@@ -17,6 +17,12 @@ function line(l: VaultLog): { icon: string; tone: "pos" | "neg" | ""; text: stri
       return { icon: "★", tone: "pos", text: `Curator earned its fee · ${usd(num(a.value as bigint))} in shares` };
     case "BondPenalty":
       return { icon: "⚑", tone: "neg", text: `Bond paid depositors ${usd(num(a.penalty as bigint))} (loss over budget)` };
+    case "BondExhausted":
+      return { icon: "⛔", tone: "neg", text: `Bond used up: curator locked out until it posts ${usd(num(a.required as bigint))} back` };
+    case "SafeMode":
+      return { icon: "⛨", tone: "", text: "Safe mode: moved to a passive full-range position" };
+    case "BondRestored":
+      return { icon: "✓", tone: "pos", text: `Bond posted back (${usd(num(a.bond as bigint))}): curator managing again` };
     case "Rebalanced": {
       const p1 = tickToPrice(Number(a.tickLower));
       const p2 = tickToPrice(Number(a.tickUpper));

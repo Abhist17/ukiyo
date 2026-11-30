@@ -25,7 +25,7 @@ Edge = user fees + user price impact − arbitrage loss
 Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and Curation*).
 
 **Live:** [ukiyo-ochre.vercel.app](https://ukiyo-ochre.vercel.app) · Unichain Sepolia hook
-[`0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0`](https://sepolia.uniscan.xyz/address/0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0) · **Reviewing?** Start with
+[`0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0`](https://sepolia.uniscan.xyz/address/0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0) · **Reviewing?** Start with
 [`REVIEWERS.md`](REVIEWERS.md) (the short path). **Integrating?** [`INTEGRATING.md`](INTEGRATING.md). **Built when?**
 [`SUBMISSION.md`](SUBMISSION.md). **Feedback on v4:** [`FEEDBACK.md`](FEEDBACK.md). **One page, no maths:**
 [`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf). **Drawn explainer** (open at excalidraw.com):
@@ -44,14 +44,14 @@ Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and C
    tipped price spike that is pushed back is charged once, not twice
    ([`_isSpike`](src/UkiyoHook.sol#L785)). Liquidity is measured from where it joins, and a remove-and-re-add cannot reset
    that ([`unlockCallback`](src/UkiyoHook.sol#L488)). Vaults refuse to add capital away from a price no single
-   transaction can set ([`_checkPrice`](src/UkiyoVault.sol#L1096)). A differential fuzz test replays every swap against an
+   transaction can set ([`_checkPrice`](src/UkiyoVault.sol#L1138)). A differential fuzz test replays every swap against an
    independent model.
 3. **Curators are paid for Edge only.** A vault's performance fee is a share of Edge above a high-water mark. Fee
    volume and a rising market earn nothing. An LVR bond pays depositors when an epoch loses more than the curator's
-   budget ([Curator vaults](#curator-vaults)).
+   budget, and a curator whose bond is used up is locked out until it posts it back. While a curator is locked out, anyone can trip safe mode: the vault moves to a passive full-range position ([Curator vaults](#curator-vaults)).
 4. **Skill, not luck.** Each vault compounds a size-neutral Edge index and publishes a t-statistic of its epoch returns
-   ([`edgeTStat`](src/UkiyoVault.sol#L759)). At 2 or more, the Edge is statistically clear of zero. A curator whose
-   index falls past its drawdown limit goes on probation and cannot rebalance ([`onProbation`](src/UkiyoVault.sol#L912)).
+   ([`edgeTStat`](src/UkiyoVault.sol#L791)). At 2 or more, the Edge is statistically clear of zero. A curator whose
+   index falls past its drawdown limit goes on probation and cannot rebalance ([`onProbation`](src/UkiyoVault.sol#L944)).
 5. **Anyone can become a curator.** [`UkiyoFactory.launch`](src/UkiyoFactory.sol#L110) deploys a genuine vault (its
    code is hash-checked), opens its sleeve and posts a permanent bond in one call, with no permission from the hook
    owner.
@@ -60,7 +60,11 @@ Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and C
 7. **Live and measured.** The live board runs on Unichain Sepolia, with a bot replaying 2024 BTC prices through the
    pool (forwards, then backwards, so the price never jumps). The classifier was measured on 6,714 real Unichain
    swaps, and the README reports where it falls short.
-8. **Developer kit.** [`sdk/`](sdk/) is a TypeScript SDK and `ukiyo` CLI: the scoreboard ranked any way, `explain <tx>`
+8. **Attacked by its own author.** [`SECURITY.md`](SECURITY.md) lists 12 findings from our own reviews, each fixed and
+   pinned by a test that fails without the fix. A [mutation check](test/mutation/results.md) plants 31 bugs one at a
+   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 31. And
+   `npm run verify:live` checks the live deployment against this repository and replays its books to the wei.
+9. **Developer kit.** [`sdk/`](sdk/) is a TypeScript SDK and `ukiyo` CLI: the scoreboard ranked any way, `explain <tx>`
    (how the hook booked a swap and why), Edge over any block range, a live feed, and the hook's maths ported to the
    wei. Foundry replays 400 SDK-generated vectors through `EdgeMath` and requires identical results
    ([Developer kit](#developer-kit-sdk-and-cli)). Contracts can read Edge through
@@ -123,7 +127,7 @@ Ukiyo is a standard-curve v4 hook (no custom curve, no return deltas, static fee
 | **Marks, loss, fees** | [`src/UkiyoHook.sol:714`](src/UkiyoHook.sol#L714) | `afterSwap`: reads `slot0` (price and protocol fee), books each sleeve's LP fee from the price path, marks the block's first swap and charges arbitrage loss |
 | **The maths** | [`src/libraries/EdgeMath.sol`](src/libraries/EdgeMath.sol#L61) | Closed forms: rebalancing loss, impact credit, the LP fee rate net of the protocol fee (mirrors `Pool.swap`), per-sleeve swap fee |
 | **Manipulation guard** | [`src/UkiyoHook.sol:618`](src/UkiyoHook.sol#L618) | `referenceSqrtPrice`: a post-arbitrage mark the current transaction cannot set; vaults refuse to add capital away from it |
-| **Vault swaps** | [`src/UkiyoVault.sol:664`](src/UkiyoVault.sol#L664) | `rebalanceWithSwap` swaps through the PoolManager (`unlock` → `swap`), capped at a 1% move and always booked as arbitrage |
+| **Vault swaps** | [`src/UkiyoVault.sol:696`](src/UkiyoVault.sol#L696) | `rebalanceWithSwap` swaps through the PoolManager (`unlock` → `swap`), capped at a 1% move and always booked as arbitrage |
 | **CREATE2 deploy** | [`script/DeployUkiyo.s.sol:124`](script/DeployUkiyo.s.sol#L124) | `HookMiner` mines the salt so the permission flags are in the hook's address |
 | **One-call read** | [`src/UkiyoLens.sol:100`](src/UkiyoLens.sol#L100) | `scoreboard(hook)`: every sleeve's ledger, Edge, Edge index, skill test and vault terms in one `view` |
 
@@ -349,6 +353,7 @@ back in. Removals pay the caller, so an owner who could re-point the manager cou
 | --- | --- |
 | **Performance fee** | At each settlement the epoch's Edge is divided by the shares that held it and added to `edgePerShare`. If that is above the vault's high-water mark, the curator gets `performanceFeeBps` (10% in the demo, capped at 20%) of the gain, paid as new shares. Losing epochs lower `edgePerShare`, and no fee is due until it is back above the mark |
 | **LVR bond** | The curator posts token1 as a bond (`postBond`) and promises a budget (`setLvrBudget`, bps of the vault's value per epoch). An epoch whose negative Edge exceeds the budget pays the overshoot from the bond into the vault, capped at the bond. Budget changes take effect next epoch, and withdrawals (`requestBondWithdrawal`) are paid only at the next settlement, after its penalty. A loss that uses up the whole bond locks the curator out (`BondExhausted`, then `bondRequired`): it cannot rebalance, the vault takes no new deposits and counts as on probation, so the skill router sends it nothing, until the bond is posted back to what it held (at least `minBond`). Depositors can always redeem |
+| **Safe mode** (circuit breaker) | While a curator is locked out (an Edge-index drawdown or a used-up bond), anyone may call `enterSafeMode`: the vault moves to a passive full-range position, at a price no transaction can set, so depositors stop carrying the bet the curator was locked out for. What does not fit full range stays idle, which arbitrage cannot touch. The curator moves it again only once its lock ends. The replay bot trips it like any keeper |
 | **Valued at the mark** | Fees and budgets use `valueAtMark()`: the position valued at the hook's post-arbitrage mark, not the spot price of the settling transaction, so a settler cannot move them within one transaction |
 
 A curator is paid only for Edge (never for fee volume or a rising market) and pays depositors back when arbitrage
@@ -465,7 +470,7 @@ blocks, the per-swap fees `explain` computes add up exactly to what the hook boo
 
 ## Live deployment: Unichain Sepolia
 
-Deployed at block 69,190,410 with [`script/DeployUkiyo.s.sol`](script/DeployUkiyo.s.sol) (transactions in
+Deployed at block 69,192,401 with [`script/DeployUkiyo.s.sol`](script/DeployUkiyo.s.sol) (transactions in
 [`broadcast/`](broadcast/DeployUkiyo.s.sol/1301/run-latest.json)). The replay bot keeps it trading; the app reads it
 straight from the public RPC. The test tokens sit at fixed CREATE2 addresses, so they carry over between deployments.
 Every contract's source is verified on Uniscan (and on [Sourcify](https://sourcify.dev)), and
@@ -473,21 +478,44 @@ Every contract's source is verified on Uniscan (and on [Sourcify](https://sourci
 
 | Contract | Address | Verified source |
 | --- | --- | --- |
-| Hook (`UkiyoHook`) | [`0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0`](https://sepolia.uniscan.xyz/address/0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0) | [Uniscan](https://sepolia.uniscan.xyz/address/0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0#code) |
-| Lens (`UkiyoLens`) | [`0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F`](https://sepolia.uniscan.xyz/address/0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F) | [Uniscan](https://sepolia.uniscan.xyz/address/0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F#code) |
-| Factory (`UkiyoFactory`) | [`0xCdbF8bA20ddEDC54b4A922914F02047723617590`](https://sepolia.uniscan.xyz/address/0xCdbF8bA20ddEDC54b4A922914F02047723617590) | [Uniscan](https://sepolia.uniscan.xyz/address/0xCdbF8bA20ddEDC54b4A922914F02047723617590#code) |
-| Skill router (`UkiyoSkillRouter`) | [`0x9B483B833D25Dba31267867eBF7C972c74dBBda9`](https://sepolia.uniscan.xyz/address/0x9B483B833D25Dba31267867eBF7C972c74dBBda9) | [Uniscan](https://sepolia.uniscan.xyz/address/0x9B483B833D25Dba31267867eBF7C972c74dBBda9#code) |
+| Hook (`UkiyoHook`) | [`0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0`](https://sepolia.uniscan.xyz/address/0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0) | [Uniscan](https://sepolia.uniscan.xyz/address/0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0#code) |
+| Lens (`UkiyoLens`) | [`0xE1A19baba29A768bCc47962920212840FaC83220`](https://sepolia.uniscan.xyz/address/0xE1A19baba29A768bCc47962920212840FaC83220) | [Uniscan](https://sepolia.uniscan.xyz/address/0xE1A19baba29A768bCc47962920212840FaC83220#code) |
+| Factory (`UkiyoFactory`) | [`0xcF78279BB6Ba29d7B540c119C4C1E25ecB75f41C`](https://sepolia.uniscan.xyz/address/0xcF78279BB6Ba29d7B540c119C4C1E25ecB75f41C) | [Uniscan](https://sepolia.uniscan.xyz/address/0xcF78279BB6Ba29d7B540c119C4C1E25ecB75f41C#code) |
+| Skill router (`UkiyoSkillRouter`) | [`0x28A782bDC1e62136d9C7324dD3488E8052968BC5`](https://sepolia.uniscan.xyz/address/0x28A782bDC1e62136d9C7324dD3488E8052968BC5) | [Uniscan](https://sepolia.uniscan.xyz/address/0x28A782bDC1e62136d9C7324dD3488E8052968BC5#code) |
 | PoolManager (canonical v4) | [`0x00B036B58a818B1BC34d502D3fE730Db729e62AC`](https://sepolia.uniscan.xyz/address/0x00B036B58a818B1BC34d502D3fE730Db729e62AC) | [Uniswap](https://sepolia.uniscan.xyz/address/0x00B036B58a818B1BC34d502D3fE730Db729e62AC#code) |
-| Swap router (`PoolSwapTest`) | [`0x2ef8e3B004F3dc0C3fcEad2a2EDa71430B569e16`](https://sepolia.uniscan.xyz/address/0x2ef8e3B004F3dc0C3fcEad2a2EDa71430B569e16) | [Uniscan](https://sepolia.uniscan.xyz/address/0x2ef8e3B004F3dc0C3fcEad2a2EDa71430B569e16#code) |
+| Swap router (`PoolSwapTest`) | [`0xF3C49AEC85e4042F8810338D4aF6636a9A2F2690`](https://sepolia.uniscan.xyz/address/0xF3C49AEC85e4042F8810338D4aF6636a9A2F2690) | [Uniscan](https://sepolia.uniscan.xyz/address/0xF3C49AEC85e4042F8810338D4aF6636a9A2F2690#code) |
 | tBTC (test token, token0) | [`0xe4134d0bA75d9cc0a22dac01a11f589559434148`](https://sepolia.uniscan.xyz/address/0xe4134d0bA75d9cc0a22dac01a11f589559434148) | [Uniscan](https://sepolia.uniscan.xyz/address/0xe4134d0bA75d9cc0a22dac01a11f589559434148#code) |
 | tUSD (test token, token1) | [`0xE9EfAA66f23813A9CC5bE27a92449f48f4b5E7Db`](https://sepolia.uniscan.xyz/address/0xE9EfAA66f23813A9CC5bE27a92449f48f4b5E7Db) | [Uniscan](https://sepolia.uniscan.xyz/address/0xE9EfAA66f23813A9CC5bE27a92449f48f4b5E7Db#code) |
-| Vault: Passive Wide (`ukWIDE`) | [`0xF526c1eb718066D2e9b191414349E90A48E05D41`](https://sepolia.uniscan.xyz/address/0xF526c1eb718066D2e9b191414349E90A48E05D41) | [Uniscan](https://sepolia.uniscan.xyz/address/0xF526c1eb718066D2e9b191414349E90A48E05D41#code) |
-| Vault: Passive Mid (`ukMID`) | [`0x94c345664d51040B25a49C4aBa3f8816D5947204`](https://sepolia.uniscan.xyz/address/0x94c345664d51040B25a49C4aBa3f8816D5947204) | [Uniscan](https://sepolia.uniscan.xyz/address/0x94c345664d51040B25a49C4aBa3f8816D5947204#code) |
-| Vault: Tight Chaser (`ukTIGHT`) | [`0xD81bfA586C85439141804fdcbE7Ce1A724F7333b`](https://sepolia.uniscan.xyz/address/0xD81bfA586C85439141804fdcbE7Ce1A724F7333b) | [Uniscan](https://sepolia.uniscan.xyz/address/0xD81bfA586C85439141804fdcbE7Ce1A724F7333b#code) |
-| Vault: Vol Adaptive (`ukVOL`) | [`0x9995B16bD574968ea14108975997ADD21E610c1E`](https://sepolia.uniscan.xyz/address/0x9995B16bD574968ea14108975997ADD21E610c1E) | [Uniscan](https://sepolia.uniscan.xyz/address/0x9995B16bD574968ea14108975997ADD21E610c1E#code) |
+| Vault: Passive Wide (`ukWIDE`) | [`0xE70154101D1f72BBe7fe7D8AD705169311631bE1`](https://sepolia.uniscan.xyz/address/0xE70154101D1f72BBe7fe7D8AD705169311631bE1) | [Uniscan](https://sepolia.uniscan.xyz/address/0xE70154101D1f72BBe7fe7D8AD705169311631bE1#code) |
+| Vault: Passive Mid (`ukMID`) | [`0xd1E4346F496553a79fbDa230d6Bf769051dE0A90`](https://sepolia.uniscan.xyz/address/0xd1E4346F496553a79fbDa230d6Bf769051dE0A90) | [Uniscan](https://sepolia.uniscan.xyz/address/0xd1E4346F496553a79fbDa230d6Bf769051dE0A90#code) |
+| Vault: Tight Chaser (`ukTIGHT`) | [`0x004b0Cc08df3B2B9E2B4dD45706289E29dD432c6`](https://sepolia.uniscan.xyz/address/0x004b0Cc08df3B2B9E2B4dD45706289E29dD432c6) | [Uniscan](https://sepolia.uniscan.xyz/address/0x004b0Cc08df3B2B9E2B4dD45706289E29dD432c6#code) |
+| Vault: Vol Adaptive (`ukVOL`) | [`0x779aaCe55464a956072d4286cEEB72714D833078`](https://sepolia.uniscan.xyz/address/0x779aaCe55464a956072d4286cEEB72714D833078) | [Uniscan](https://sepolia.uniscan.xyz/address/0x779aaCe55464a956072d4286cEEB72714D833078#code) |
 
 Demo settings: 5 bps pool, classifier threshold 0.002 gwei, 10-minute epochs, 10% performance fee, curator bonds of
 $10K–$50K with a 25 bps per-epoch LVR budget. Test tokens only.
+
+## On real Unichain trades (mainnet, read-only)
+
+The backtest uses real prices and simulated traders. [`backtest/unichain_edge.py`](backtest/unichain_edge.py) uses real
+traders: it reads every swap of the busiest 0.05% ETH/USDC v4 pool on Unichain mainnet over 24 hours
+(11,399 swaps, blocks 65,207,907–65,294,307), with each transaction's real tip, and books $10,000
+static positions with exactly the hook's rules: a mark after each block's first swap, the arbitrage loss between
+marks, the impact credit, and fees split by tip. The pool has no Ukiyo hook; nothing had to move to be measured.
+
+| Range | Fee income (what fee APR sees) | Taken back by arbitrage, same day | Fees − LVR | Edge (bot cutoff 1 wei to 0.01 gwei) |
+| --- | --- | --- | --- | --- |
+| ±1% | $44.90 | $17.38 (39%) | $27.52 | −$8.64 to $6.87 |
+| ±2% | $84.50 | $48.89 (58%) | $35.61 | −$24.63 to $14.29 |
+| ±5% | $45.20 | $28.93 (64%) | $16.27 | −$15.39 to $5.65 |
+| full | $1.16 | $0.71 (61%) | $0.45 | −$0.38 to $0.16 |
+
+- **Fee income overstates every range on real flow.** 39–64% of what fee APR reports was taken back by arbitrage the
+  same day. This does not depend on how swaps are classified: the marks and the loss between them use prices alone.
+- **Who is a bot is the open question on real Unichain flow.** Tips cluster at wallet defaults (250,000 and 1,000,000
+  wei are the most common), so at a 1 wei cutoff nearly every swap counts as arbitrage, and Edge reads lowest; counting
+  only bids above 0.01 gwei, it reads highest. Either way it sits far below fee income, and Ukiyo's rule (when in doubt,
+  arbitrage) takes the low end. This is the measurement below, seen through a real ledger.
+- Anyone can run it on any pool: `ukiyo pool --pool <id> --hours 24` ([SDK](#developer-kit-sdk-and-cli)).
 
 ## Does the priority fee identify arbitrage on Unichain? (measured, not assumed)
 
@@ -550,7 +578,7 @@ overstates in 25% of weeks.
 git clone --recurse-submodules https://github.com/Abhist17/ukiyo && cd ukiyo
 forge build
 ./demo.sh                           # everything below, then the live hook, in one command (--no-pause, --offline)
-forge test                          # 121 tests + 6 stateful invariants: unit, fuzz, integration, differential
+forge test                          # 127 tests + 6 stateful invariants: unit, fuzz, integration, differential
 cd sdk && npm install && npm test   # SDK and CLI: 14 tests, no network
 cd sdk && npm run verify:live       # the live deployment: bytecode = this repo, classification, books replayed to the wei
 forge test --isolate --match-test test_gas -vv
@@ -576,7 +604,7 @@ python export_web.py                       # refresh the site's data after exper
 | `EdgeMath.t.sol` | The closed-form loss equals the exact holding-vs-position gap from Uniswap's amount math (1,024 fuzz runs); fee attribution matches `SqrtPriceMath`; credits never exceed losses |
 | `UkiyoHook.t.sol` | Against the canonical PoolManager bytecode: pool binding, hook-only liquidity, access control, classification, fee attribution matching the PoolManager's own fee growth, marks, loss, impact, round-trip immunity, anchors on range change and on added liquidity, liquidity taken out and put back rejoining as it was, and re-ranged liquidity booked at the lower of two readings (so neither a round trip nor a range shift can re-anchor it), fee attribution with a protocol fee switched on, `sleeveAmounts` equal to a full withdrawal to the wei, and a differential fuzz test where every ledger field equals an independent replay of random blocks of swaps, liquidity changes and protocol fees |
 | `EdgeMathVectors.t.sol` | Cross-language: 400 random sleeves and moves and 127 ticks, computed by the TypeScript SDK, come out of the Solidity `EdgeMath` and `TickMath` to the same wei (loss, impact credit, swap fee, fee rate) |
-| `UkiyoVault.t.sol` | On a 5 bps pool: one-time hand-over that locks the owner out, epoch gating, first-mint shares and dead shares, proportional deposits with refunds, pro-rata redemptions, fees reaching shareholders, per-epoch Edge snapshots, curator-only rebalancing, the depositor cap, the performance fee (a share of positive Edge, nothing on losses, losses earned back before any fee), the LVR bond (overshoot paid to depositors, capped at the bond, budgets deferred one epoch, withdrawals only after the penalty, a used-up bond locking the curator out until posted back), the Edge index (exact per-epoch compounding, size-neutral across a 1× and a 10× vault), the skill test against the textbook t-statistic, probation and its release, the permanent bond, open launches end to end with fake code and weak terms rejected, the skill router (even split without evidence, weights in proportion to the skill test, probation excluded, refused slices and full vaults' slices returned), the deposit cap (up to it exactly, room back on cancel and redemption, valued at the reference price, required by a pilot factory), and fuzz tests that a deposit-redeem round trip never pays out more than went in and that the vault always holds what it owes plus the bond |
+| `UkiyoVault.t.sol` | On a 5 bps pool: one-time hand-over that locks the owner out, epoch gating, first-mint shares and dead shares, proportional deposits with refunds, pro-rata redemptions, fees reaching shareholders, per-epoch Edge snapshots, curator-only rebalancing, the depositor cap, the performance fee (a share of positive Edge, nothing on losses, losses earned back before any fee), the LVR bond (overshoot paid to depositors, capped at the bond, budgets deferred one epoch, withdrawals only after the penalty, a used-up bond locking the curator out until posted back), safe mode (only for a locked curator, full range, at a price no transaction can set), the Edge index (exact per-epoch compounding, size-neutral across a 1× and a 10× vault), the skill test against the textbook t-statistic, probation and its release, the permanent bond, open launches end to end with fake code and weak terms rejected, the skill router (even split without evidence, weights in proportion to the skill test, probation excluded, refused slices and full vaults' slices returned), the deposit cap (up to it exactly, room back on cancel and redemption, valued at the reference price, required by a pilot factory), and fuzz tests that a deposit-redeem round trip never pays out more than went in and that the vault always holds what it owes plus the bond |
 | `invariant/UkiyoVault.invariant.t.sol` | Stateful: random sequences of deposits, cancels, redemptions, claims, user and arbitrage swaps, settlements, rebalances (with and without a swap) and bond moves, by four depositors and the curator. After every step the vault holds all it owes (escrows, refunds, payouts, bond), every share sits with a known holder, escrowed redemption shares are all there, the total counted against the deposit cap is exactly the epoch's queue, and the high-water mark never goes negative |
 
 ### Gas (`forge test --isolate --match-test test_gas -vv`)
@@ -611,7 +639,7 @@ first swap look about 35k (two sleeves) to 135k (eight) dearer than it is in a r
 | Original Idea (30%) | A new primitive: curator skill measured on-chain, with no oracle, from the decomposition `LVR_true ≈ LVR_pool + arbitrage fees`. The [backtest](#what-the-backtest-found-and-why-the-obvious-formula-is-wrong) shows why the obvious formula fails and this one does not |
 | Unique Execution (25%) | Two marks per block, a priority-fee classifier and exact per-sleeve fee attribution, all inside the hook. Every rule that could flatter a curator is closed and tested: spike netting, anchoring, dual-measured re-ranging, the price guard ([Highlights](#highlights)) |
 | Impact (20%) | [Who it's for](#who-its-for-and-what-it-changes): fee income ranks the wrong curator first and hides a losing one, Edge does not. Depositors, curators and vault platforms each get something they cannot get today, live in vaults with an Edge-only performance fee, an LVR bond, a skill test, open launches and a skill-weighted router |
-| Functionality (15%) | 121 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
+| Functionality (15%) | 127 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
 | Security | [`THREAT_MODEL.md`](THREAT_MODEL.md): every actor's powers, mitigations and what is still open |
 | Presentation (10%) | Live app and landing page ([`web/`](web/)), demo video (≤ 5 min), [`SUBMISSION.md`](SUBMISSION.md) (what was built when, what is reused), [`FEEDBACK.md`](FEEDBACK.md) (developer feedback on v4), a one-page overview ([`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf)) and the [`ROADMAP.md`](ROADMAP.md) to real users |
 

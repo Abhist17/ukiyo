@@ -60,6 +60,7 @@ $ ukiyo cost --range 60000:80000 --from 70000 --to 70700
 | `edge <sleeveId> --from N [--to N]` | Edge and its parts earned between two blocks |
 | `watch [--edge]` | Live feed of blocks with swaps through the hook |
 | `cost --range LO:HI --from P0 --to P1 [--liquidity L]` | What a price move costs a range, with the hook's exact formula |
+| `pool [--pool ID] [--hours H] [--threshold WEI]` | Ukiyo's rules on any real Unichain mainnet v4 pool, read-only: fee income, arbitrage loss and Edge for $10,000 positions at several widths, from the pool's swaps and each transaction's real tip. Nothing has to move into a Ukiyo pool to be measured |
 | `info` | The deployment's contracts and settings |
 
 Every command takes `--json` (bigints as strings), `--rpc`, `--chain`, `--hook` and `--lens`.

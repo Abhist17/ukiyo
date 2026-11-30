@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // The `ukiyo` command: Ukiyo's scoreboard and accounting from a terminal. Run `ukiyo help`.
 import { parseArgs } from "node:util";
-import { createPublicClient, http, isHash, parseAbiItem, type Address, type Chain } from "viem";
+import { createPublicClient, http, isHash, parseAbiItem, type Address, type Chain, type Hex } from "viem";
+import { unichain } from "viem/chains";
 import { createUkiyo, toNumber, type Row, type Scoreboard } from "./client.ts";
 import { CHAINS, DEFAULT_CHAIN_ID, DEPLOYMENTS } from "./deployments.ts";
-import { impactCredit, priceToSqrt, rebalancingLoss } from "./math.ts";
+import { impactCredit, priceToSqrt, rebalancingLoss, mulDiv } from "./math.ts";
 import { METRICS, misranked, positions, rank, type RankBy } from "./rank.ts";
 
 const HELP = `ukiyo: an honest scoreboard for curated liquidity, from your terminal
@@ -15,6 +16,7 @@ Usage
   ukiyo edge <sleeveId> --from N [--to N]                     Edge a curator earned between two blocks
   ukiyo watch [--edge]                                         follow swaps, marks and Edge live
   ukiyo cost --range LO:HI --from P0 --to P1 [--liquidity L]   what a price move costs a range (the hook's maths)
+  ukiyo pool [--pool ID] [--hours H] [--threshold WEI]          Ukiyo's rules on any real Unichain v4 pool, read-only
   ukiyo info                                                   the deployment this talks to
 
 Options
@@ -43,6 +45,10 @@ const { values: flags, positionals } = parseArgs({
     range: { type: "string" },
     liquidity: { type: "string" },
     edge: { type: "boolean" },
+    pool: { type: "string" },
+    hours: { type: "string" },
+    threshold: { type: "string" },
+    decimals: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 }) as { values: Flags; positionals: string[] };
@@ -252,7 +258,130 @@ function info() {
   console.log(dim(`pool fee ${d.fee / 1e4}% · tick spacing ${d.tickSpacing} · arbitrage tip threshold ${gwei(BigInt(d.threshold))}`));
 }
 
-const commands: Record<string, () => unknown> = { scoreboard, explain, edge, watch, cost, info };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// ukiyo pool: Ukiyo's rules on a real pool that has no Ukiyo hook
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Unichain mainnet's PoolManager and its busiest 0.05% ETH/USDC pool (no hook). */
+const MAINNET_PM: Address = "0x1f98400000000000000000000000000000000004";
+const ETH_USDC_5 = "0x3258f413c7a88cda2fa8709a589d221a80f6574f63df5a5b6774485d8acc39d9";
+const V4_SWAP = parseAbiItem(
+  "event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)",
+);
+
+/** Runs `f` over `items`, `n` at a time. */
+async function pooled<T, R>(items: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: n }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await f(items[i]);
+      }
+    }),
+  );
+  return out;
+}
+
+/**
+ * Books static LP positions in a real Unichain v4 pool with the hook's own rules and maths, from the pool's swaps and
+ * each transaction's real priority fee: tip >= threshold is arbitrage; the price right after each block's first swap is
+ * the mark; arbitrage loss and impact credit are EdgeMath's, to the wei; LP fees go to user or arbitrage by the tip.
+ * Read-only: nothing needs to move into a Ukiyo pool to be measured.
+ */
+async function pool() {
+  const rpc = (flags.rpc as string | undefined) ?? unichain.rpcUrls.default.http[0];
+  const client = createPublicClient({ chain: unichain, transport: http(rpc, { batch: { batchSize: 10 }, retryCount: 6 }) });
+  const id = ((flags.pool as string | undefined) ?? ETH_USDC_5) as Hex;
+  const hours = Number(flags.hours ?? 1);
+  const threshold = BigInt((flags.threshold as string | undefined) ?? "1");
+  const [dec0, dec1] = ((flags.decimals as string | undefined) ?? "18:6").split(":").map(Number);
+  const head = (await client.getBlockNumber()) - 20n;
+  const start = head - BigInt(Math.round(hours * 3600));
+  const logs: { block: bigint; tx: Hex; a0: bigint; a1: bigint; s: bigint; L: bigint; fee: number }[] = [];
+  for (let f = start; f <= head; ) {
+    const t = f + 999n > head ? head : f + 999n;
+    const got = await client.getLogs({ address: MAINNET_PM, event: V4_SWAP, args: { id }, fromBlock: f, toBlock: t });
+    for (const l of got)
+      logs.push({ block: l.blockNumber, tx: l.transactionHash, a0: l.args.amount0!, a1: l.args.amount1!, s: l.args.sqrtPriceX96!, L: l.args.liquidity!, fee: l.args.fee! });
+    if (!flags.json) process.stderr.write(`\r${dim(`reading swaps: block ${t} of ${head}, ${logs.length} found`)}`);
+    f = t + 1n;
+  }
+  if (logs.length === 0) die("no swaps in that window");
+  const blocks = [...new Set(logs.map((l) => l.block))];
+  const base = new Map<bigint, bigint>();
+  await pooled(blocks, 3, async (b) => base.set(b, (await client.getBlock({ blockNumber: b })).baseFeePerGas ?? 0n));
+  const txs = [...new Set(logs.map((l) => l.tx))];
+  const tips = new Map<Hex, bigint>();
+  let read = 0;
+  await pooled(txs, 3, async (h) => {
+    const t = await client.getTransaction({ hash: h });
+    const bf = base.get(t.blockNumber!) ?? 0n;
+    const tip = t.maxPriorityFeePerGas !== undefined ? (t.maxFeePerGas! - bf < t.maxPriorityFeePerGas ? t.maxFeePerGas! - bf : t.maxPriorityFeePerGas) : t.gasPrice! - bf;
+    tips.set(h, tip > 0n ? tip : 0n);
+    if (!flags.json && ++read % 20 === 0) process.stderr.write(`\r${dim(`reading tips: ${read} of ${txs.length}`)}            `);
+  });
+  if (!flags.json) process.stderr.write("\n");
+
+  const Q96 = 1n << 96n;
+  const s0 = logs[0].s;
+  const p0 = (Number(s0) / 2 ** 96) ** 2;
+  const price = (s: bigint) => (Number(s) / 2 ** 96) ** 2 * 10 ** (dec0 - dec1);
+  const book = (width: number | null) => {
+    const lo = width === null ? 4295128739n : BigInt(Math.floor(Number(s0) * Math.sqrt(1 - width)));
+    const hi = width === null ? 1461446703485210103287273052203988822378723970341n : BigInt(Math.floor(Number(s0) * Math.sqrt(1 + width)));
+    // liquidity worth $10,000 of token1 at the first price
+    const sf = Number(s0) / 2 ** 96, sa = Number(lo) / 2 ** 96, sb = Number(hi) / 2 ** 96;
+    const perL = p0 * (1 / sf - 1 / sb) + (sf - sa);
+    const l = BigInt(Math.floor((10_000 * 10 ** dec1) / perL));
+    let userFees = 0n, arbFees = 0n, loss = 0n, credit = 0n, mark = 0n, close = 0n, last = -1n, prev = s0;
+    for (const x of logs) {
+      if (x.block !== last) {
+        if (mark !== 0n) credit += impactCredit(l, mark, close, lo, hi);
+        if (mark !== 0n) loss += rebalancingLoss(l, mark, x.s, lo, hi);
+        mark = x.s;
+        last = x.block;
+      }
+      close = x.s;
+      const mid = (prev + x.s) / 2n;
+      if (mid >= lo && mid <= hi && x.L > 0n) {
+        // the swapper pays the fee on its input, the negative side of the pool's delta to it
+        const fee1 = x.a0 < 0n ? mulDiv(mulDiv(-x.a0 * BigInt(x.fee), mid, Q96), mid, Q96) / 1_000_000n : (-x.a1 * BigInt(x.fee)) / 1_000_000n;
+        const share = mulDiv(fee1, l, x.L + l);
+        if ((tips.get(x.tx) ?? 0n) >= threshold) arbFees += share;
+        else userFees += share;
+      }
+      prev = x.s;
+    }
+    const usd = (v: bigint) => Number(v) / 10 ** dec1;
+    return {
+      range: width === null ? "full" : `±${width * 100}%`,
+      allFees: usd(userFees + arbFees),
+      userFees: usd(userFees),
+      arbFees: usd(arbFees),
+      impact: usd(credit),
+      arbLoss: usd(loss),
+      edge: usd(userFees + credit - loss),
+      feesMinusLvr: usd(userFees + arbFees - loss),
+    };
+  };
+  const rows = [0.005, 0.01, 0.02, 0.05, 0.1, null].map(book);
+  const tipped = logs.filter((x) => (tips.get(x.tx) ?? 0n) >= threshold).length;
+  const out = { pool: id, fromBlock: start, toBlock: head, swaps: logs.length, tippedSwaps: tipped, priceFirst: price(logs[0].s), priceLast: price(logs[logs.length - 1].s), positionUsd: 10_000, positions: rows };
+  if (flags.json) return console.log(json(out));
+  console.log(bold(`Ukiyo's rules on Unichain pool ${id.slice(0, 10)}…`) + dim(` · blocks ${start}–${head} (${hours} h) · ${logs.length} swaps, ${tipped} tipped ≥ ${threshold} wei`));
+  console.log(dim(`price ${out.priceFirst.toFixed(2)} → ${out.priceLast.toFixed(2)} · each position worth $10,000 at the start, static range`));
+  const f = (v: number) => (v >= 0 ? " " : "") + v.toFixed(2);
+  table(["range", "all fees", "user fees", "arb fees", "impact", "arb loss", "Edge", "fees − LVR"],
+    rows.map((r) => [r.range, f(r.allFees), f(r.userFees), f(r.arbFees), f(r.impact), f(-r.arbLoss), f(r.edge), f(r.feesMinusLvr)]));
+  console.log(dim("Fee APR counts 'all fees'. Edge counts what users paid and left, minus what arbitrage took; arbitrage fees are never income."));
+  if (tipped > logs.length * 0.9)
+    console.log(dim(`Most swaps tip: on Unichain wallets add default tips (250,000 and 1,000,000 wei are common), so at ${threshold} wei nearly everything counts as arbitrage. Try --threshold 10000000 to count only bids above the defaults. Fees and arbitrage loss do not depend on the cutoff.`));
+}
+
+const commands: Record<string, () => unknown> = { scoreboard, explain, edge, watch, cost, info, pool };
 const cmd = positionals[0];
 if (!cmd || flags.help || cmd === "help") console.log(HELP);
 else if (!commands[cmd]) die(`unknown command "${cmd}". Run \`ukiyo help\`.`);

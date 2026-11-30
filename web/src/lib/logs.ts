@@ -20,7 +20,7 @@ const RPC_ONLY_GAP = 5_000n;
 export interface VaultLog {
   vault: Address;
   block: bigint;
-  name: "EpochSettled" | "PerformanceFee" | "BondPenalty" | "RedeemRequested" | "Rebalanced";
+  name: "EpochSettled" | "PerformanceFee" | "BondPenalty" | "RedeemRequested" | "Rebalanced" | "BondExhausted" | "BondRestored" | "SafeMode";
   args: Record<string, unknown>;
 }
 

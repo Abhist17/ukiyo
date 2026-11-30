@@ -309,6 +309,10 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
     /// @notice The bond is back to `bond`, at least what was required: the curator may manage the vault again.
     event BondRestored(uint256 bond);
 
+    /// @notice Someone moved a locked vault to a passive full-range position (`tickLower`, `tickUpper`), holding
+    ///         `liquidity`, in epoch `epoch`.
+    event SafeMode(uint256 indexed epoch, int24 tickLower, int24 tickUpper, uint128 liquidity);
+
     /// @notice The curator posted `amount` of token1 as bond.
     event BondPosted(uint256 amount);
 
@@ -369,6 +373,12 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
 
     /// @notice The bond ran out; it must be posted back up to `required` before the curator manages or anyone deposits.
     error BondNotPostedBack(uint256 required);
+
+    /// @notice Safe mode is only for a vault whose curator is locked out (on probation, or its bond used up).
+    error NotLocked();
+
+    /// @notice The vault is already in its passive full-range position.
+    error AlreadySafe();
 
     /// @notice A fee or budget is above its cap.
     error AboveCap(uint256 bps, uint256 cap);
@@ -639,16 +649,38 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
         _onlyCurator();
         _notOnProbation();
         _checkPrice();
-        // The hook is trusted and this function is nonReentrant (`_status` is the guard's own lock).
-        // forge-lint: disable-start(reentrancy-events)
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit Rebalanced(tickLower, tickUpper, _moveTo(tickLower, tickUpper));
+    }
+
+    /// @notice Safe mode, the vault's circuit breaker: while the curator is locked out (its Edge index fell past the
+    ///         probation drawdown, or losses used up its bond), anyone may move the vault to a passive full-range
+    ///         position, so depositors stop carrying the bet the curator was locked out for. Full range is the
+    ///         position a hands-off LP would hold: the least concentrated, so the least exposed to arbitrage per dollar.
+    /// @dev The same path as `rebalance`, with the same price guard, so the move happens at a price no transaction
+    ///      can set. Whatever does not fit the full-range mix stays idle, which arbitrage cannot touch. The curator
+    ///      may move the vault again only once its lock ends.
+    function enterSafeMode() external nonReentrant {
+        if (!onProbation()) revert NotLocked();
+        (int24 lo, int24 hi) = _fullRange();
+        UkiyoHook.Sleeve memory s = hook.sleeve(sleeveId);
+        if (s.tickLower == lo && s.tickUpper == hi) revert AlreadySafe();
+        _checkPrice();
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit SafeMode(epoch, lo, hi, _moveTo(lo, hi));
+    }
+
+    /// @dev Take the sleeve's liquidity out, set its new range and redeploy what fits (capped at the epoch's capital).
+    ///      Callers check who may move it and at what price first. Returns the liquidity now in the sleeve.
+    function _moveTo(int24 tickLower, int24 tickUpper) internal returns (uint128) {
+        // The hook is trusted and its callers are nonReentrant (`_status` is the guard's own lock).
         // forge-lint: disable-start(reentrancy-no-eth)
         uint128 liq = _liquidity();
         if (liq != 0) hook.modifySleeveLiquidity(sleeveId, -int256(uint256(liq)));
         hook.setSleeveRange(sleeveId, tickLower, tickUpper);
         _deployIdle(true);
-        emit Rebalanced(tickLower, tickUpper, _liquidity());
         // forge-lint: disable-end(reentrancy-no-eth)
-        // forge-lint: disable-end(reentrancy-events)
+        return _liquidity();
     }
 
     /// @notice Move the sleeve to a new range, first swapping some idle tokens so the vault holds the mix the range
@@ -924,6 +956,16 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
     function _bondInPlace() internal view {
         uint256 required = bondRequired;
         if (required != 0) revert BondNotPostedBack(required);
+    }
+
+    /// @dev The widest range the pool's tick spacing allows.
+    function _fullRange() internal view returns (int24 lo, int24 hi) {
+        int24 spacing = _tickSpacing;
+        // rounding toward zero to a multiple of the spacing is the point, so the division comes first
+        // forge-lint: disable-next-line(divide-before-multiply)
+        lo = (TickMath.MIN_TICK / spacing) * spacing;
+        // forge-lint: disable-next-line(divide-before-multiply)
+        hi = (TickMath.MAX_TICK / spacing) * spacing;
     }
 
     /// @dev Reverts unless the caller is the curator.

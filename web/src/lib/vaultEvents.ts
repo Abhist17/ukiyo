@@ -8,6 +8,9 @@ export const VAULT_EVENTS = parseAbi([
   "event BondPenalty(uint256 indexed epoch, uint256 overshoot, uint256 penalty)",
   "event RedeemRequested(uint256 indexed epoch, address indexed user, uint256 shares)",
   "event Rebalanced(int24 tickLower, int24 tickUpper, uint128 liquidity)",
+  "event BondExhausted(uint256 indexed epoch, uint256 required)",
+  "event BondRestored(uint256 bond)",
+  "event SafeMode(uint256 indexed epoch, int24 tickLower, int24 tickUpper, uint128 liquidity)",
 ]);
 
 /** Where the deploy-time snapshot of vault events is served from, per chain. */

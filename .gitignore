@@ -19,3 +19,5 @@ __pycache__/
 backtest/results/*.npz
 backtest/*.npz
 broadcast/**/run-[0-9]*.json
+backtest/results/unichain_edge_cache.json
+backtest/results/unichain_edge.log

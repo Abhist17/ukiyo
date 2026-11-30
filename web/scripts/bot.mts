@@ -130,6 +130,9 @@ function sqrtLimit(usdPerBtc: number): bigint {
 
 const tickOf = (usdPerBtc: number) => Math.floor(Math.log(btcIs0 ? usdPerBtc : 1 / usdPerBtc) / Math.log(1.0001));
 const floorT = (t: number) => Math.floor(t / dep.tickSpacing) * dep.tickSpacing;
+// the widest range the pool allows, where safe mode parks a locked vault (as `UkiyoVault._fullRange`)
+const FULL_LO = Math.trunc(-887272 / dep.tickSpacing) * dep.tickSpacing;
+const FULL_HI = Math.trunc(887272 / dep.tickSpacing) * dep.tickSpacing;
 const ceilT = (t: number) => Math.ceil(t / dep.tickSpacing) * dep.tickSpacing;
 
 /** Mint test tokens and approve the router once per account; top up gas on testnets. */
@@ -265,10 +268,48 @@ async function step(h: number) {
   );
 }
 
+/** Replay hours a locked-out curator waits before posting its bond back. */
+const RELOCK_HOURS = Number(process.env.RELOCK_HOURS ?? 48);
+const lockedAt: Record<number, number> = {};
+
 /** Curator strategies, run as the vaults' curator. */
 async function curate(h: number, tick: number, price: number) {
   for (const [i, v] of vaults.entries()) {
     const s = await pc.readContract({ address: hook, abi: hookAbi, functionName: "sleeve", args: [BigInt(i)] });
+    if (await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "onProbation" })) {
+      // The curator is locked out (an Edge drawdown, or its bond used up). Like any keeper, the bot trips the vault's
+      // circuit breaker: safe mode parks it at full range so depositors stop carrying the curator's bet.
+      if (s.tickLower !== FULL_LO || s.tickUpper !== FULL_HI) {
+        try {
+          const hash = await main.writeContract({ address: v.address, abi: vaultAbi, functionName: "enterSafeMode", gas: 3_000_000n });
+          await pc.waitForTransactionReceipt({ hash });
+          console.log(`  ${v.name} is locked out: moved to safe mode (full range)`);
+        } catch (e) {
+          console.log(`  ${v.name} safe mode not yet: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message}`);
+        }
+      }
+      // A responsible curator posts its bond back after a while; the board then shows the whole cycle.
+      const required = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "bondRequired" });
+      if (required > 0n) {
+        lockedAt[i] ??= h;
+        if (h - lockedAt[i] >= RELOCK_HOURS) {
+          const have = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "bond" });
+          const amount = required - have;
+          for (const [fn, args] of [
+            ["mint", [main.account.address, amount]],
+            ["approve", [v.address, amount]],
+          ] as const) {
+            const hash = await main.writeContract({ address: dep.usd, abi: tokenAbi, functionName: fn, args: args as never });
+            await pc.waitForTransactionReceipt({ hash });
+          }
+          const hash = await main.writeContract({ address: v.address, abi: vaultAbi, functionName: "postBond", args: [amount] });
+          await pc.waitForTransactionReceipt({ hash });
+          delete lockedAt[i];
+          console.log(`  ${v.name} posted its bond back (${formatEther(amount)} tUSD): managing again`);
+        }
+      }
+      continue;
+    }
     // how far the price is outside the range, in ticks (0 inside)
     const away = tick < s.tickLower ? s.tickLower - tick : tick >= s.tickUpper ? tick - s.tickUpper + 1 : 0;
     const halfNow = (s.tickUpper - s.tickLower) / 2;

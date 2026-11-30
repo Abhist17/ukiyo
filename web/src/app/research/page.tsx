@@ -4,6 +4,7 @@ import { Logo, Wordmark } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Scoreboard } from "@/components/Scoreboard";
 import { Method } from "@/components/Method";
+import { RealFlow } from "@/components/RealFlow";
 import "@/components/landing/landing.css";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function Research() {
           <nav className="nav">
             <a href="#scoreboard">Scoreboard</a>
             <a href="#rankings" className="hide-sm">Rankings</a>
+            <a href="#real-flow" className="hide-sm">Real trades</a>
             <a href="#method" className="hide-sm">Method</a>
             <ThemeToggle />
             <Link className="btn sm" href="/app/">Launch app</Link>
@@ -40,6 +42,7 @@ export default function Research() {
           </p>
         </section>
         <Scoreboard />
+        <RealFlow />
         <Method />
       </main>
       <footer className="site-footer">

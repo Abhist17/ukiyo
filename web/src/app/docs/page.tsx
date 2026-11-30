@@ -83,7 +83,7 @@ const { narrative } = await ukiyo.explain(txHash);    // plain sentences`;
 
 const LOCAL = `
 git clone --recurse-submodules ${REPO} && cd ukiyo
-forge test                                   # 121 tests + 6 invariants
+forge test                                   # 127 tests + 6 invariants
 anvil --block-time 2 --gas-limit 100000000   # in another terminal; the deploy needs more than the default block gas limit
 EPOCH=120 forge script script/DeployUkiyo.s.sol --rpc-url http://127.0.0.1:8545 --broadcast \\
   --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80   # anvil's public dev key

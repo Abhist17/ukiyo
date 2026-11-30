@@ -37,10 +37,10 @@ import { lensAbi } from "./abi"; // from out/UkiyoLens.sol/UkiyoLens.json
 
 const client = createPublicClient({ chain: unichainSepolia, transport: http() });
 const [pool, rows] = await client.readContract({
-  address: "0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F", // UkiyoLens
+  address: "0xE1A19baba29A768bCc47962920212840FaC83220", // UkiyoLens
   abi: lensAbi,
   functionName: "scoreboard",
-  args: ["0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0"], // UkiyoHook
+  args: ["0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0"], // UkiyoHook
 });
 // rank curators by size-neutral skill: rows.filter((r) => r.isVault).sort((a, b) => Number(b.edgeIndex - a.edgeIndex))
 ```
@@ -59,6 +59,9 @@ end, exactly as `UkiyoVault` does each epoch for its performance fee (`epochStar
 | `EpochSettled(epoch, edgeDelta, …)` | vault | Edge earned in an epoch |
 | `EdgeIndexUpdated(epoch, returnWad, index)` | vault | The epoch's Edge return and the compounded index |
 | `Probation(epoch, index, peak, until)` | vault | A curator barred from rebalancing after a drawdown |
+| `BondExhausted(epoch, required)` | vault | A loss used up the curator's whole bond: locked out until `required` is posted back |
+| `BondRestored(bond)` | vault | The bond is back: the curator manages again |
+| `SafeMode(epoch, tickLower, tickUpper, liquidity)` | vault | A locked vault was moved to a passive full-range position |
 | `VaultLaunched(vault, curator, sleeveId, …)` | factory | A new curator |
 
 ## Launch a curator vault
@@ -75,6 +78,13 @@ set a cap of at most that.
 `UkiyoSkillRouter.deposit(vaults, amount0, amount1)` splits a deposit across the listed vaults in proportion to their
 skill tests; `weights(vaults)` previews the split. Shares and refunds go to the depositor directly.
 
+## Run a keeper: safe mode
+
+While a vault's `onProbation()` is true (an Edge-index drawdown, or `bondRequired() > 0` after its bond was used up),
+anyone may call `enterSafeMode()` on it: the vault moves to a passive full-range position, at a price no transaction can
+set. It reverts with `NotLocked` for a curator in good standing and `AlreadySafe` once the vault is at full range. A
+keeper can watch `Probation` and `BondExhausted` and call it right after.
+
 ## Trade the pool
 
 The pool is a standard v4 pool (static 5 bps fee, normal curve), so any v4 router can trade it. The hook books a swap
@@ -85,8 +95,8 @@ ordinary users need not.
 
 | Contract | Address |
 | --- | --- |
-| UkiyoHook | `0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0` |
-| UkiyoLens | `0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F` |
-| UkiyoFactory | `0xCdbF8bA20ddEDC54b4A922914F02047723617590` |
-| UkiyoSkillRouter | `0x9B483B833D25Dba31267867eBF7C972c74dBBda9` |
+| UkiyoHook | `0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0` |
+| UkiyoLens | `0xE1A19baba29A768bCc47962920212840FaC83220` |
+| UkiyoFactory | `0xcF78279BB6Ba29d7B540c119C4C1E25ecB75f41C` |
+| UkiyoSkillRouter | `0x28A782bDC1e62136d9C7324dD3488E8052968BC5` |
 | PoolManager (canonical) | `0x00B036B58a818B1BC34d502D3fE730Db729e62AC` |

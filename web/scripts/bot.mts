@@ -28,13 +28,14 @@ import {
   encodePacked,
   parseEther,
   maxUint256,
+  parseAbiItem,
   formatEther,
   type Address,
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia, foundry, unichainSepolia } from "viem/chains";
-import { hookAbi, vaultAbi, tokenAbi, routerAbi } from "../src/lib/abi.ts";
+import { hookAbi, vaultAbi, tokenAbi, routerAbi, autopilotAbi } from "../src/lib/abi.ts";
 
 const RPC = process.env.RPC_URL ?? "http://127.0.0.1:8545";
 const STEP_MS = Number(process.env.STEP_MS ?? 4000);
@@ -268,15 +269,78 @@ async function step(h: number) {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Autopilot keeper: when a curator is locked out, move every enrolled depositor out of its vault, and once that vault
+// settles, re-deposit the proceeds by skill. Anyone may do this; the bot is one keeper among any.
+// ---------------------------------------------------------------------------------------------------------------------
+const autopilot = dep.autopilot as Hex | undefined;
+const enrolled = new Set<Hex>();
+let apScanned = 0n;
+const PLAN_SET = parseAbiItem("event PlanSet(address indexed user, address[] vaults)");
+
+/** Enrol the bot's own deposits once (every vault in its plan, its shares approved), then keep the depositor list fresh. */
+async function autopilotSetup() {
+  if (!autopilot) return;
+  const plan = await pc.readContract({ address: autopilot, abi: autopilotAbi, functionName: "plan", args: [main.account.address] });
+  if (plan.length === 0) {
+    const list = vaults.map((v) => v.address);
+    await pc.waitForTransactionReceipt({ hash: await main.writeContract({ address: autopilot, abi: autopilotAbi, functionName: "setPlan", args: [list] }) });
+    for (const v of list)
+      await pc.waitForTransactionReceipt({ hash: await main.writeContract({ address: v, abi: vaultAbi, functionName: "approve", args: [autopilot, maxUint256] }) });
+    console.log("  autopilot: the bot's deposits are enrolled");
+  }
+  enrolled.add(main.account.address);
+  apScanned = BigInt(dep.deployBlock);
+}
+
+/** Pick up depositors who enrolled since the last scan (the public RPC answers at most 1,000 blocks per query). */
+async function autopilotScan() {
+  if (!autopilot) return;
+  const head = await pc.getBlockNumber();
+  for (let f = apScanned + 1n; f <= head; f += 1000n) {
+    const t = f + 999n > head ? head : f + 999n;
+    const logs = await pc.getLogs({ address: autopilot, event: PLAN_SET, fromBlock: f, toBlock: t });
+    for (const l of logs) if (l.args.vaults && l.args.vaults.length > 0) enrolled.add(l.args.user as Hex);
+    apScanned = t;
+  }
+}
+
+/** For a locked vault: move enrolled depositors out, and complete moves whose epoch has settled. */
+async function autopilotTend(v: { address: Hex; name: string }, locked: boolean) {
+  if (!autopilot) return;
+  const epoch = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "epoch" });
+  for (const user of enrolled) {
+    const [exitEpoch, exitShares] = await pc.readContract({ address: autopilot, abi: autopilotAbi, functionName: "exits", args: [user, v.address] });
+    try {
+      if (exitShares > 0n && epoch > exitEpoch) {
+        await pc.waitForTransactionReceipt({ hash: await main.writeContract({ address: autopilot, abi: autopilotAbi, functionName: "complete", args: [user, v.address], gas: 4_000_000n }) });
+        console.log(`  autopilot: ${user.slice(0, 8)}… moved out of ${v.name}, re-deposited by skill`);
+      } else if (exitShares === 0n && locked) {
+        const held = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "balanceOf", args: [user] });
+        const ok = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "allowance", args: [user, autopilot] });
+        if (held > 0n && ok > 0n) {
+          await pc.waitForTransactionReceipt({ hash: await main.writeContract({ address: autopilot, abi: autopilotAbi, functionName: "evacuate", args: [user, v.address], gas: 1_500_000n }) });
+          console.log(`  autopilot: ${user.slice(0, 8)}… leaving locked ${v.name}`);
+        }
+      }
+    } catch (e) {
+      console.log(`  autopilot: ${v.name} ${user.slice(0, 8)}… not yet: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message}`);
+    }
+  }
+}
+
 /** Replay hours a locked-out curator waits before posting its bond back. */
 const RELOCK_HOURS = Number(process.env.RELOCK_HOURS ?? 48);
 const lockedAt: Record<number, number> = {};
 
 /** Curator strategies, run as the vaults' curator. */
 async function curate(h: number, tick: number, price: number) {
+  await autopilotScan().catch(() => {});
   for (const [i, v] of vaults.entries()) {
     const s = await pc.readContract({ address: hook, abi: hookAbi, functionName: "sleeve", args: [BigInt(i)] });
-    if (await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "onProbation" })) {
+    const locked = await pc.readContract({ address: v.address, abi: vaultAbi, functionName: "onProbation" });
+    await autopilotTend(v, locked);
+    if (locked) {
       // The curator is locked out (an Edge drawdown, or its bond used up). Like any keeper, the bot trips the vault's
       // circuit breaker: safe mode parks it at full range so depositors stop carrying the curator's bet.
       if (s.tickLower !== FULL_LO || s.tickUpper !== FULL_HI) {
@@ -363,6 +427,7 @@ async function curate(h: number, tick: number, price: number) {
 }
 
 await setup();
+await autopilotSetup();
 let h = process.env.START_HOUR ? Number(process.env.START_HOUR) : existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")).hour : 0;
 console.log(`replaying BTC/USD 2024 (forwards, then backwards) from hour ${h} on chain ${chainId}, one hour per ${STEP_MS} ms`);
 const MAX_FAILS = Number(process.env.MAX_FAILS ?? 12);

@@ -1,6 +1,6 @@
 # Mutation check
 
-33 of 33 planted bugs caught by `forge test`. Re-run with `python3 test/mutation/run.py`.
+37 of 37 planted bugs caught by `forge test`. Re-run with `python3 test/mutation/run.py`.
 
 | # | Contract | Planted bug | Result | First test to fail |
 | --- | --- | --- | --- | --- |
@@ -23,17 +23,21 @@
 | 17 | `UkiyoHook.sol` | fees are over-attributed by a wei per sleeve per swap | caught | `testFuzz_ledgersMatchReferenceReplay` |
 | 18 | `UkiyoVault.sol` | the bond pays depositors only half the overshoot | caught | `test_bondPaysExactlyTheLossBeyondTheBudget` |
 | 19 | `UkiyoVault.sol` | losses up to twice the promised budget cost the curator nothing | caught | `test_bondPaysExactlyTheLossBeyondTheBudget` |
-| 20 | `UkiyoVault.sol` | a used-up bond never locks the curator out | caught | `test_routerSkipsACuratorWithoutItsBond` |
+| 20 | `UkiyoVault.sol` | a used-up bond never locks the curator out | caught | `test_autopilotMovesALockedCuratorsDepositorsBySkill` |
 | 21 | `UkiyoVault.sol` | deposits keep flowing to a curator whose bond is used up | caught | `test_usedUpBondLocksTheCuratorOutUntilPostedBack` |
 | 22 | `UkiyoVault.sol` | the high-water mark never rises, so the curator is paid again for Edge it was already paid for | caught | `test_performanceFeeIsAShareOfPositiveEdge` |
 | 23 | `UkiyoVault.sol` | the curator is paid on any Edge, including losses not yet earned back | caught | `testFuzz_alwaysSolvent` |
 | 24 | `UkiyoVault.sol` | probation starts only at twice the promised drawdown | caught | `test_probationStopsALosingCurator` |
 | 25 | `UkiyoVault.sol` | vaults act at prices up to 10% from the mark, so a sandwich can pick their price | caught | `test_safeModeRefusesAManipulatedPrice` |
 | 26 | `UkiyoVault.sol` | the curator can withdraw the permanent bond below its minimum | caught | `test_minBondCannotBeWithdrawn` |
-| 27 | `UkiyoVault.sol` | deposits can run to twice the cap | caught | `test_routerSkipsAFullVault` |
+| 27 | `UkiyoVault.sol` | deposits can run to twice the cap | caught | `test_depositCapIgnoresAPriceMovedThisBlock` |
 | 28 | `UkiyoVault.sol` | anyone can force a curator in good standing into safe mode | caught | `test_safeModeNeedsALockedCurator` |
 | 29 | `UkiyoVault.sol` | safe mode moves capital at a price a transaction can set | caught | `test_safeModeRefusesAManipulatedPrice` |
 | 30 | `UkiyoVault.sol` | safe mode parks the vault in half a range, not full range | caught | `test_safeModeMovesALockedVaultToFullRange` |
-| 31 | `UkiyoVault.sol` | the bond penalty is skipped at settlement (depositors are never paid) | caught | `test_bondPaysExactlyTheLossBeyondTheBudget` |
+| 31 | `UkiyoVault.sol` | the bond penalty is skipped at settlement (depositors are never paid) | caught | `test_routerSkipsACuratorWithoutItsBond` |
 | 32 | `UkiyoVault.sol` | a slash sandwich: deposits join before the penalty is paid, and share in it | caught | `test_aLastMinuteDepositCapturesNoneOfTheBondPenalty` |
-| 33 | `UkiyoSkillRouter.sol` | the skill router sends deposits to curators on probation or without their bond | caught | `test_routerSkipsASkilledCuratorOnceLocked` |
+| 33 | `UkiyoAutopilot.sol` | the autopilot moves depositors who never opted in | caught | `test_autopilotNeedsConsentAndALock` |
+| 34 | `UkiyoAutopilot.sol` | the autopilot moves money out of a curator in good standing | caught | `test_autopilotNeedsConsentAndALock` |
+| 35 | `UkiyoAutopilot.sol` | the first depositor to complete takes the whole pooled redemption | caught | `test_autopilotSplitsOneRedemptionAmongItsDepositors` |
+| 36 | `UkiyoAutopilot.sol` | with no curator open, the proceeds stay stuck in the autopilot | caught | `test_autopilotReturnsTheTokensWhenNoCuratorIsOpen` |
+| 37 | `UkiyoSkillRouter.sol` | the skill router sends deposits to curators on probation or without their bond | caught | `test_routerSkipsASkilledCuratorOnceLocked` |

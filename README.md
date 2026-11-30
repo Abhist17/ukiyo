@@ -55,14 +55,16 @@ Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and C
 5. **Anyone can become a curator.** [`UkiyoFactory.launch`](src/UkiyoFactory.sol#L110) deploys a genuine vault (its
    code is hash-checked), opens its sleeve and posts a permanent bond in one call, with no permission from the hook
    owner.
-6. **Invest by evidence.** [`UkiyoSkillRouter`](src/UkiyoSkillRouter.sol#L92) splits one deposit across curators by
-   their skill tests. The depositor holds every share directly, and the router never holds anyone's funds.
+6. **Capital follows the scoreboard, automatically.** [`UkiyoSkillRouter`](src/UkiyoSkillRouter.sol#L92) splits one
+   deposit across curators by their skill tests, and [`UkiyoAutopilot`](src/UkiyoAutopilot.sol) moves an enrolled
+   depositor out of a curator the moment it is locked out and back in across the skilled ones. The depositor holds
+   every share directly; neither contract keeps anyone's funds.
 7. **Live and measured.** The live board runs on Unichain Sepolia, with a bot replaying 2024 BTC prices through the
    pool (forwards, then backwards, so the price never jumps). The classifier was measured on 6,714 real Unichain
    swaps, and the README reports where it falls short.
 8. **Attacked by its own author.** [`SECURITY.md`](SECURITY.md) lists 13 findings from our own reviews, each fixed (or
-   ruled out by design) and pinned by a test that fails without it. A [mutation check](test/mutation/results.md) plants 33 bugs one at a
-   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 33. And
+   ruled out by design) and pinned by a test that fails without it. A [mutation check](test/mutation/results.md) plants 37 bugs one at a
+   time (a rounding that flatters a curator, a skipped lock, a check off by one) and the suite catches all 37. And
    `npm run verify:live` checks the live deployment against this repository and replays its books to the wei.
 9. **Developer kit.** [`sdk/`](sdk/) is a TypeScript SDK and `ukiyo` CLI: the scoreboard ranked any way, `explain <tx>`
    (how the hook booked a swap and why), Edge over any block range, a live feed, and the hook's maths ported to the
@@ -102,7 +104,7 @@ matters to three groups:
 | Fee APR (vault dashboards today) | fees earned | counted as income | no | no |
 | Fees − LVR (the obvious on-chain formula) | fees minus the loss measured at pool prices | counted twice: pool-measured LVR already nets them out | partly | no |
 | Passive-twin scoring | beating a passive LP in the same pool (the curator's timing) | not separated | no | yes |
-| **Ukiyo Edge** | **user fees + user price impact − arbitrage loss** | **never counted** | **yes: per curator, every block** | **yes** |
+| **Ukiyo Edge** | **user fees + user price impact − arbitrage loss** | **never counted** | **yes: per curator, every block** | **yes, and capital moves on it: the router splits deposits by skill, and Autopilot moves depositors out of a locked curator** |
 
 Fee APR rewards the curator that trades most against arbitrageurs. `fees − LVR` fixes the sign of the loss but counts
 the arbitrageurs' fees twice, which on the BTC/USD 2024 replay overstates every curator by 140–330 bps a week. Scoring
@@ -353,6 +355,7 @@ back in. Removals pay the caller, so an owner who could re-point the manager cou
 | --- | --- |
 | **Performance fee** | At each settlement the epoch's Edge is divided by the shares that held it and added to `edgePerShare`. If that is above the vault's high-water mark, the curator gets `performanceFeeBps` (10% in the demo, capped at 20%) of the gain, paid as new shares. Losing epochs lower `edgePerShare`, and no fee is due until it is back above the mark |
 | **LVR bond** | The curator posts token1 as a bond (`postBond`) and promises a budget (`setLvrBudget`, bps of the vault's value per epoch). An epoch whose negative Edge exceeds the budget pays the overshoot from the bond into the vault, capped at the bond. Budget changes take effect next epoch, and withdrawals (`requestBondWithdrawal`) are paid only at the next settlement, after its penalty. A loss that uses up the whole bond locks the curator out (`BondExhausted`, then `bondRequired`): it cannot rebalance, the vault takes no new deposits and counts as on probation, so the skill router sends it nothing, until the bond is posted back to what it held (at least `minBond`). Depositors can always redeem |
+| **Autopilot** ([`UkiyoAutopilot`](src/UkiyoAutopilot.sol)) | A depositor opts in once (`setPlan`, the curators it is happy to be moved between, and a share allowance). The moment one of its curators is locked out, anyone may call `evacuate`: its shares are redeemed at that vault's next settlement, and `complete` re-deposits the proceeds across its plan by the router's skill weights, as shares in its own name. A caller can trigger a move but never choose where the money goes. Depositors moved out of one vault in one epoch share one redemption, split exactly by shares. No pooled fund, no admin; the replay bot keeps it like any keeper |
 | **Safe mode** (circuit breaker) | While a curator is locked out (an Edge-index drawdown or a used-up bond), anyone may call `enterSafeMode`: the vault moves to a passive full-range position, at a price no transaction can set, so depositors stop carrying the bet the curator was locked out for. What does not fit full range stays idle, which arbitrage cannot touch. The curator moves it again only once its lock ends. The replay bot trips it like any keeper |
 | **Valued at the mark** | Fees and budgets use `valueAtMark()`: the position valued at the hook's post-arbitrage mark, not the spot price of the settling transaction, so a settler cannot move them within one transaction |
 
@@ -578,7 +581,7 @@ overstates in 25% of weeks.
 git clone --recurse-submodules https://github.com/Abhist17/ukiyo && cd ukiyo
 forge build
 ./demo.sh                           # everything below, then the live hook, in one command (--no-pause, --offline)
-forge test                          # 128 tests + 6 stateful invariants: unit, fuzz, integration, differential
+forge test                          # 132 tests + 6 stateful invariants: unit, fuzz, integration, differential
 cd sdk && npm install && npm test   # SDK and CLI: 14 tests, no network
 cd sdk && npm run verify:live       # the live deployment: bytecode = this repo, classification, books replayed to the wei
 forge test --isolate --match-test test_gas -vv
@@ -639,7 +642,7 @@ first swap look about 35k (two sleeves) to 135k (eight) dearer than it is in a r
 | Original Idea (30%) | A new primitive: curator skill measured on-chain, with no oracle, from the decomposition `LVR_true ≈ LVR_pool + arbitrage fees`. The [backtest](#what-the-backtest-found-and-why-the-obvious-formula-is-wrong) shows why the obvious formula fails and this one does not |
 | Unique Execution (25%) | Two marks per block, a priority-fee classifier and exact per-sleeve fee attribution, all inside the hook. Every rule that could flatter a curator is closed and tested: spike netting, anchoring, dual-measured re-ranging, the price guard ([Highlights](#highlights)) |
 | Impact (20%) | [Who it's for](#who-its-for-and-what-it-changes): fee income ranks the wrong curator first and hides a losing one, Edge does not. Depositors, curators and vault platforms each get something they cannot get today, live in vaults with an Edge-only performance fee, an LVR bond, a skill test, open launches and a skill-weighted router |
-| Functionality (15%) | 128 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
+| Functionality (15%) | 132 passing tests (10,000 fuzz runs each in CI), including a differential fuzz test against an independent model, and 6 stateful invariants over random sequences of every vault action; live on Unichain Sepolia with a replay bot; every tab of the app works against it; an [SDK and CLI](#developer-kit-sdk-and-cli) whose maths matches the contracts to the wei |
 | Security | [`THREAT_MODEL.md`](THREAT_MODEL.md): every actor's powers, mitigations and what is still open |
 | Presentation (10%) | Live app and landing page ([`web/`](web/)), demo video (≤ 5 min), [`SUBMISSION.md`](SUBMISSION.md) (what was built when, what is reused), [`FEEDBACK.md`](FEEDBACK.md) (developer feedback on v4), a one-page overview ([`pitch/Ukiyo-Overview.pdf`](pitch/Ukiyo-Overview.pdf)) and the [`ROADMAP.md`](ROADMAP.md) to real users |
 

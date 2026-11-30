@@ -36,11 +36,11 @@ git clone --recurse-submodules https://github.com/Abhist17/ukiyo && cd ukiyo
 Or one piece at a time:
 
 ```bash
-forge test                                   # 128 tests + 6 stateful invariants, canonical PoolManager bytecode
+forge test                                   # 132 tests + 6 stateful invariants, canonical PoolManager bytecode
 forge test --match-test testFuzz_ledgersMatchReferenceReplay   # differential fuzz: hook ledgers = independent replay
 forge test --isolate --match-test test_gas -vv # gas of the swap path and the vault paths
 cd sdk && npm install && npm run verify:live # the live deployment is this repo's code, its books replayed to the wei
-python3 test/mutation/run.py                 # plants 33 bugs one at a time; the suite catches every one
+python3 test/mutation/run.py                 # plants 37 bugs one at a time; the suite catches every one
 cd web && SMOKE_KEY=0x... node scripts/smoke.mts   # a fresh wallet walks the whole app path on the live deployment
 cd backtest && pip install -r requirements.txt && python fetch_data.py && python experiments.py   # the backtest (~94 MB download)
 ```

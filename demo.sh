@@ -38,7 +38,7 @@ if [ ! -d sdk/node_modules ]; then (cd sdk && npm install --silent --no-audit --
 if [ ! -f sdk/dist/cli.js ] || [ -n "$(find sdk/src -newer sdk/dist/cli.js -print -quit)" ]; then (cd sdk && npm run -s build); fi
 
 step "Every test" \
-  "128 tests + 6 stateful invariants against Uniswap's canonical PoolManager bytecode, incl. a differential fuzz test"
+  "132 tests + 6 stateful invariants against Uniswap's canonical PoolManager bytecode, incl. a differential fuzz test"
 forge test --summary 2>&1 | tee "${TMPDIR:-/tmp}/ukiyo-demo-tests.log" | awk '/Test Suite/ { print prev; p = 1 } p; { prev = $0 }'
 # forge counts the invariant suite as one row; name the invariants it checked
 echo "The invariant suite's row is these $(grep -c '\[PASS\] invariant_' "${TMPDIR:-/tmp}/ukiyo-demo-tests.log") invariants, each over 128 random runs of 64 vault actions:"

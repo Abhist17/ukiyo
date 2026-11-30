@@ -19,6 +19,7 @@ import {UkiyoHook} from "../src/UkiyoHook.sol";
 import {UkiyoVault} from "../src/UkiyoVault.sol";
 import {UkiyoFactory} from "../src/UkiyoFactory.sol";
 import {UkiyoSkillRouter} from "../src/UkiyoSkillRouter.sol";
+import {UkiyoAutopilot} from "../src/UkiyoAutopilot.sol";
 import {UkiyoLens} from "../src/UkiyoLens.sol";
 
 /// @notice Curator vault tests against the canonical PoolManager bytecode, on a 5 bps pool.
@@ -1249,6 +1250,136 @@ contract UkiyoVaultTest is Test {
     // ------------------------------------------------------------------------------------------------------------
     // Skill router
     // ------------------------------------------------------------------------------------------------------------
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Autopilot: capital follows the scoreboard
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// @dev The main vault and a second one (`tight`), alice in both, enrolled in the autopilot with both in her plan
+    ///      and her `tight` shares approved to it.
+    function _autopilot() internal returns (UkiyoAutopilot ap, UkiyoVault tight, UkiyoVault[] memory list) {
+        tight = _vaultWith(0, 0);
+        UkiyoSkillRouter r;
+        (r, list) = _router(tight);
+        ap = new UkiyoAutopilot(r);
+        vm.startPrank(alice);
+        vault.requestDeposit(100e18, 100e18);
+        tight.requestDeposit(100e18, 100e18);
+        vm.stopPrank();
+        _settleVault(vault);
+        _settleVault(tight);
+        vm.startPrank(alice);
+        ap.setPlan(list);
+        tight.approve(address(ap), type(uint256).max);
+        vm.stopPrank();
+    }
+
+    /// @dev Use up `v`'s bond with a losing epoch, so its curator is locked out.
+    function _lock(UkiyoVault v) internal {
+        _postBondTo(v, 1e9);
+        _losingEpoch();
+        _settleVault(v);
+        assertTrue(v.onProbation(), "locked");
+    }
+
+    /// @notice When a curator is locked out, anyone can move an enrolled depositor out; at the next settlement the
+    ///         money goes to the open curators in the depositor's plan, as new shares in the depositor's name.
+    function test_autopilotMovesALockedCuratorsDepositorsBySkill() public {
+        (UkiyoAutopilot ap, UkiyoVault tight,) = _autopilot();
+        _lock(tight);
+        uint256 before = vault.balanceOf(alice);
+
+        vm.prank(stranger);
+        ap.evacuate(alice, tight);
+        assertEq(tight.balanceOf(alice), 0, "out of the locked vault");
+        _settleVault(tight);
+        vm.prank(stranger);
+        ap.complete(alice, tight);
+        (uint256 p0, uint256 p1) = vault.pendingDeposit(vault.epoch(), alice);
+        assertGt(p0 + p1, 0, "escrowed with the open curator, in her name");
+        _settleVault(vault);
+        assertGt(vault.balanceOf(alice), before, "and now hers as shares");
+        assertEq(token0.balanceOf(address(ap)), 0, "the autopilot keeps nothing");
+        assertEq(token1.balanceOf(address(ap)), 0);
+        assertEq(vault.balanceOf(address(ap)), 0);
+    }
+
+    /// @notice The autopilot acts only with the depositor's consent and only on a lock the vault reports.
+    function test_autopilotNeedsConsentAndALock() public {
+        (UkiyoAutopilot ap, UkiyoVault tight, UkiyoVault[] memory list) = _autopilot();
+        vm.expectRevert(UkiyoAutopilot.NotLocked.selector);
+        ap.evacuate(alice, tight);
+        vm.expectRevert(UkiyoAutopilot.NotEnrolled.selector);
+        ap.evacuate(bob, tight);
+        _lock(tight);
+        vm.prank(alice);
+        tight.approve(address(ap), 0);
+        vm.expectRevert(UkiyoAutopilot.NothingToMove.selector);
+        ap.evacuate(alice, tight);
+        vm.prank(alice);
+        tight.approve(address(ap), type(uint256).max);
+        ap.evacuate(alice, tight);
+        vm.expectRevert(UkiyoAutopilot.ExitPending.selector);
+        ap.evacuate(alice, tight);
+        vm.expectRevert(UkiyoAutopilot.NotSettled.selector);
+        ap.complete(alice, tight);
+        // a plan can only name vaults the router routes to
+        UkiyoVault[] memory bad = new UkiyoVault[](1);
+        bad[0] = UkiyoVault(address(0xbeef));
+        vm.expectRevert();
+        ap.setPlan(bad);
+        assertEq(ap.plan(alice).length, list.length);
+    }
+
+    /// @notice Depositors moved out of the same vault in the same epoch share one redemption, split by their shares,
+    ///         and nothing is left behind.
+    function test_autopilotSplitsOneRedemptionAmongItsDepositors() public {
+        (UkiyoAutopilot ap, UkiyoVault tight, UkiyoVault[] memory list) = _autopilot();
+        token0.mint(bob, 1000e18);
+        token1.mint(bob, 1000e18);
+        vm.startPrank(bob);
+        token0.approve(address(tight), type(uint256).max);
+        token1.approve(address(tight), type(uint256).max);
+        tight.requestDeposit(50e18, 50e18);
+        vm.stopPrank();
+        _settleVault(tight);
+        vm.startPrank(bob);
+        ap.setPlan(list);
+        tight.approve(address(ap), type(uint256).max);
+        vm.stopPrank();
+        _lock(tight);
+        uint256 sa = tight.balanceOf(alice);
+        uint256 sb = tight.balanceOf(bob);
+        ap.evacuate(alice, tight);
+        ap.evacuate(bob, tight);
+        _settleVault(tight);
+        ap.complete(alice, tight);
+        ap.complete(bob, tight);
+        (uint256 a0, uint256 a1) = vault.pendingDeposit(vault.epoch(), alice);
+        (uint256 b0, uint256 b1) = vault.pendingDeposit(vault.epoch(), bob);
+        assertApproxEqRel(a1 * sb, b1 * sa, 1e12, "split by shares");
+        assertApproxEqRel(a0 * sb, b0 * sa, 1e12, "split by shares");
+        assertEq(token0.balanceOf(address(ap)), 0, "nothing left behind");
+        assertEq(token1.balanceOf(address(ap)), 0);
+    }
+
+    /// @notice If every curator in the plan is locked out, the depositor simply gets its tokens back.
+    function test_autopilotReturnsTheTokensWhenNoCuratorIsOpen() public {
+        (UkiyoAutopilot ap, UkiyoVault tight,) = _autopilot();
+        UkiyoVault[] memory only = new UkiyoVault[](1);
+        only[0] = tight;
+        vm.prank(alice);
+        ap.setPlan(only);
+        _lock(tight);
+        ap.evacuate(alice, tight);
+        _settleVault(tight);
+        uint256 t0 = token0.balanceOf(alice);
+        uint256 t1 = token1.balanceOf(alice);
+        ap.complete(alice, tight);
+        assertGt(token0.balanceOf(alice) + token1.balanceOf(alice), t0 + t1, "the proceeds came back to her");
+        assertEq(token0.balanceOf(address(ap)), 0);
+        assertEq(token1.balanceOf(address(ap)), 0);
+    }
 
     /// @dev A router over the main vault and `other`, bob approved for it.
     function _router(UkiyoVault other) internal returns (UkiyoSkillRouter r, UkiyoVault[] memory list) {

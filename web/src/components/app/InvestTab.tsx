@@ -8,6 +8,7 @@ import type { Live } from "@/lib/useUkiyo";
 import { CHAIN, CHAIN_LABEL, DEP, join } from "@/lib/chain";
 import { useTx } from "./useTx";
 import { TxStatus } from "./TxStatus";
+import { AutopilotCard } from "./AutopilotCard";
 
 /** Parse a decimal input to wei, or 0 for anything that is not a non-negative number. */
 const wei = (v: string) => (/^\d*\.?\d*$/.test(v) && v !== "" && v !== "." ? parseEther(v) : 0n);
@@ -70,6 +71,7 @@ export function InvestTab({ live }: { live: Live }) {
   }
 
   return (
+    <div className="stack">
     <div className="panel narrow">
       <div className="panel-head">
         <h2>Invest by skill</h2>
@@ -121,6 +123,8 @@ export function InvestTab({ live }: { live: Live }) {
       </button>
       {!ready && <p className="fine">Connect a wallet on {CHAIN_LABEL}. Mint test tokens in the Faucet tab.</p>}
       <TxStatus s={tx.state} />
+    </div>
+      <AutopilotCard live={live} />
     </div>
   );
 }

@@ -27,6 +27,8 @@ export interface Deployment {
   skillRouter?: Address;
   /** UkiyoLens: the whole scoreboard in one view call (absent on older deployments). */
   lens?: Address;
+  /** UkiyoAutopilot: moves an enrolled depositor out of a locked curator and back in by skill (absent on older deployments). */
+  autopilot?: Address;
   /** Bond in token1 wei that the factory takes from every new curator (absent on older deployments). */
   launchBond?: string;
   /** Share of Edge above the high-water mark paid to the demo curators, in bps. */

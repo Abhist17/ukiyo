@@ -62,6 +62,7 @@ end, exactly as `UkiyoVault` does each epoch for its performance fee (`epochStar
 | `BondExhausted(epoch, required)` | vault | A loss used up the curator's whole bond: locked out until `required` is posted back |
 | `BondRestored(bond)` | vault | The bond is back: the curator manages again |
 | `SafeMode(epoch, tickLower, tickUpper, liquidity)` | vault | A locked vault was moved to a passive full-range position |
+| `Evacuated(user, from, epoch, shares)`, `Moved(user, from, …)` | autopilot | A depositor moved out of a locked curator, then back in by skill |
 | `VaultLaunched(vault, curator, sleeveId, …)` | factory | A new curator |
 
 ## Launch a curator vault
@@ -84,6 +85,14 @@ While a vault's `onProbation()` is true (an Edge-index drawdown, or `bondRequire
 anyone may call `enterSafeMode()` on it: the vault moves to a passive full-range position, at a price no transaction can
 set. It reverts with `NotLocked` for a curator in good standing and `AlreadySafe` once the vault is at full range. A
 keeper can watch `Probation` and `BondExhausted` and call it right after.
+
+## Autopilot
+
+[`UkiyoAutopilot`](src/UkiyoAutopilot.sol) at `0xf56953f0283aec96B1017957A8A583381ac5112B`. A depositor calls `setPlan(vaults)` (the curators it is happy to
+be moved between; an empty list opts out) and approves the autopilot for its shares. While a vault's `onProbation()` is
+true, anyone may call `evacuate(user, vault)`, and once that vault has settled the epoch, `complete(user, vault)`: the
+proceeds are escrowed across the user's plan by the router's skill weights, in the user's name. Watch `Evacuated` and
+`Moved`; `exits(user, vault)` shows a pending move.
 
 ## Trade the pool
 

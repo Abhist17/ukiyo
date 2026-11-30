@@ -105,6 +105,17 @@ MUTATIONS = [
      "        _applyBond(e, edgeDelta);\n        _chargePerformanceFee(e, edgeDelta);\n        _updateEdgeIndex(e, edgeDelta, block.timestamp - started);\n\n        uint256 burned = _settleRedemptions(e, liq);\n        uint256 minted = _settleDeposits(e);",
      "        _chargePerformanceFee(e, edgeDelta);\n        _updateEdgeIndex(e, edgeDelta, block.timestamp - started);\n\n        uint256 burned = _settleRedemptions(e, liq);\n        uint256 minted = _settleDeposits(e);\n        _applyBond(e, edgeDelta);",
      "a slash sandwich: deposits join before the penalty is paid, and share in it"),
+    # UkiyoAutopilot
+    ("src/UkiyoAutopilot.sol", "        if (_plans[user].length == 0) revert NotEnrolled();\n", "",
+     "the autopilot moves depositors who never opted in"),
+    ("src/UkiyoAutopilot.sol", "        if (!from.onProbation()) revert NotLocked();\n", "",
+     "the autopilot moves money out of a curator in good standing"),
+    ("src/UkiyoAutopilot.sol", "        uint256 out0 = Math.mulDiv(p.amount0, x.shares, p.shares);",
+     "        uint256 out0 = p.amount0;",
+     "the first depositor to complete takes the whole pooled redemption"),
+    ("src/UkiyoAutopilot.sol", "            return (amount0, amount1); // every curator in the plan is locked out: hand the tokens back",
+     "            return (0, 0); // every curator in the plan is locked out: hand the tokens back",
+     "with no curator open, the proceeds stay stuck in the autopilot"),
     # UkiyoSkillRouter
     ("src/UkiyoSkillRouter.sol", "            if (vaults[i].onProbation()) continue;", "",
      "the skill router sends deposits to curators on probation or without their bond"),

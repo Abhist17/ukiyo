@@ -117,6 +117,21 @@ curator's result came from: what ordinary traders paid, minus what arbitrage too
 hedged P&L at a 0.987–0.999 correlation, ranks all six BTC curators in the true order, and picked the true best curator
 in each of four years of ETH it was never tuned on (fee income: one of four).
 
+**Measured, not argued.** [`backtest/yardsticks.py`](backtest/yardsticks.py) pays the six curators on each yardstick
+over five real years (BTC/USD 2024 and ETH/USDT 2021–2024, nothing re-tuned), with a passive full-range LP beside
+them as the benchmark, and scores each against the curators' true hedged P&L:
+
+| Yardstick a vault could pay on | Picks the true best curator over the year | Ranks all six in the true order | Curator pairs ranked right |
+| --- | --- | --- | --- |
+| Fee APR (fees earned) | 1 of 5 | 1 of 5 | 68% |
+| Beat HODL | 2 of 5 | 0 of 5 | 61% |
+| Beat a passive full-range LP | 2 of 5 | 0 of 5 | 73% |
+| **Ukiyo Edge (as the hook computes it)** | **5 of 5** | **4 of 5** | **99%** |
+
+On BTC/USD 2024, beating HODL and beating a passive LP both rank the tight chaser last, though it truly earned 19 bps a
+week (third), and neither puts last the one curator that truly lost money. A vault paying on them pays the wrong
+curator. Week by week every yardstick is noisy; over a year only Edge holds the true order.
+
 ## Where the Uniswap v4 integration lives
 
 Ukiyo is a standard-curve v4 hook (no custom curve, no return deltas, static fee), so any v4 router can trade its pool.

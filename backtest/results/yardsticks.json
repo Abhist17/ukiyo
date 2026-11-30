@@ -1,0 +1,439 @@
+{
+  "curators": [
+    "Passive wide (+-25%)",
+    "Passive mid (+-8%)",
+    "Tight chaser (+-1.5%)",
+    "Vol-adaptive (3 sigma)",
+    "Vol-adaptive (1.5 sigma)",
+    "Momentum (+-10%)"
+  ],
+  "btc2024": {
+    "weeks": 52,
+    "true_order": [
+      "Vol-adaptive (1.5 sigma)",
+      "Vol-adaptive (3 sigma)",
+      "Tight chaser (+-1.5%)",
+      "Passive mid (+-8%)",
+      "Passive wide (+-25%)",
+      "Momentum (+-10%)"
+    ],
+    "true_skill_bps_per_week": {
+      "Passive wide (+-25%)": 3.735199369050396,
+      "Passive mid (+-8%)": 12.569784291287842,
+      "Tight chaser (+-1.5%)": 19.391217974570143,
+      "Vol-adaptive (3 sigma)": 25.44043773813153,
+      "Vol-adaptive (1.5 sigma)": 50.09935029553866,
+      "Momentum (+-10%)": -5.19902089011825
+    },
+    "yardsticks": {
+      "Fee APR (fees earned)": {
+        "pairwise": 0.7859,
+        "picks_best": 0.0,
+        "year_pairs": 0.8,
+        "year_true_order": false,
+        "year_best_right": false,
+        "year_ranking": [
+          "Tight chaser (+-1.5%)",
+          "Vol-adaptive (1.5 sigma)",
+          "Vol-adaptive (3 sigma)",
+          "Passive mid (+-8%)",
+          "Momentum (+-10%)",
+          "Passive wide (+-25%)"
+        ]
+      },
+      "Beat HODL": {
+        "pairwise": 0.5359,
+        "picks_best": 0.1923,
+        "year_pairs": 0.4,
+        "year_true_order": false,
+        "year_best_right": true,
+        "year_ranking": [
+          "Vol-adaptive (1.5 sigma)",
+          "Momentum (+-10%)",
+          "Passive wide (+-25%)",
+          "Passive mid (+-8%)",
+          "Vol-adaptive (3 sigma)",
+          "Tight chaser (+-1.5%)"
+        ]
+      },
+      "Beat a passive full-range LP": {
+        "pairwise": 0.5564,
+        "picks_best": 0.1731,
+        "year_pairs": 0.7333,
+        "year_true_order": false,
+        "year_best_right": true,
+        "year_ranking": [
+          "Vol-adaptive (1.5 sigma)",
+          "Vol-adaptive (3 sigma)",
+          "Passive mid (+-8%)",
+          "Momentum (+-10%)",
+          "Passive wide (+-25%)",
+          "Tight chaser (+-1.5%)"
+        ]
+      },
+      "Ukiyo Edge (as the hook computes it)": {
+        "pairwise": 0.7179,
+        "picks_best": 0.1154,
+        "year_pairs": 1.0,
+        "year_true_order": true,
+        "year_best_right": true,
+        "year_ranking": [
+          "Vol-adaptive (1.5 sigma)",
+          "Vol-adaptive (3 sigma)",
+          "Tight chaser (+-1.5%)",
+          "Passive mid (+-8%)",
+          "Passive wide (+-25%)",
+          "Momentum (+-10%)"
+        ]
+      }
+    }
+  },
+  "eth": {
+    "2021": {
+      "weeks": 52,
+      "true_order": [
+        "Vol-adaptive (3 sigma)",
+        "Passive wide (+-25%)",
+        "Vol-adaptive (1.5 sigma)",
+        "Momentum (+-10%)",
+        "Passive mid (+-8%)",
+        "Tight chaser (+-1.5%)"
+      ],
+      "true_skill_bps_per_week": {
+        "Passive wide (+-25%)": -80.93191105859547,
+        "Passive mid (+-8%)": -175.63480198469608,
+        "Tight chaser (+-1.5%)": -810.2245597389345,
+        "Vol-adaptive (3 sigma)": -66.67530319706269,
+        "Vol-adaptive (1.5 sigma)": -104.02762574374296,
+        "Momentum (+-10%)": -157.59101146958122
+      },
+      "yardsticks": {
+        "Fee APR (fees earned)": {
+          "pairwise": 0.1872,
+          "picks_best": 0.0,
+          "year_pairs": 0.2,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive mid (+-8%)",
+            "Momentum (+-10%)",
+            "Vol-adaptive (3 sigma)",
+            "Passive wide (+-25%)"
+          ]
+        },
+        "Beat HODL": {
+          "pairwise": 0.5449,
+          "picks_best": 0.0769,
+          "year_pairs": 0.7333,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Momentum (+-10%)",
+            "Vol-adaptive (3 sigma)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive wide (+-25%)",
+            "Passive mid (+-8%)",
+            "Tight chaser (+-1.5%)"
+          ]
+        },
+        "Beat a passive full-range LP": {
+          "pairwise": 0.5423,
+          "picks_best": 0.0769,
+          "year_pairs": 0.6667,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Momentum (+-10%)",
+            "Vol-adaptive (3 sigma)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive mid (+-8%)",
+            "Passive wide (+-25%)",
+            "Tight chaser (+-1.5%)"
+          ]
+        },
+        "Ukiyo Edge (as the hook computes it)": {
+          "pairwise": 0.6256,
+          "picks_best": 0.1154,
+          "year_pairs": 1.0,
+          "year_true_order": true,
+          "year_best_right": true,
+          "year_ranking": [
+            "Vol-adaptive (3 sigma)",
+            "Passive wide (+-25%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Momentum (+-10%)",
+            "Passive mid (+-8%)",
+            "Tight chaser (+-1.5%)"
+          ]
+        }
+      }
+    },
+    "2022": {
+      "weeks": 52,
+      "true_order": [
+        "Tight chaser (+-1.5%)",
+        "Vol-adaptive (1.5 sigma)",
+        "Passive mid (+-8%)",
+        "Vol-adaptive (3 sigma)",
+        "Momentum (+-10%)",
+        "Passive wide (+-25%)"
+      ],
+      "true_skill_bps_per_week": {
+        "Passive wide (+-25%)": 47.791957701903435,
+        "Passive mid (+-8%)": 150.04358791204146,
+        "Tight chaser (+-1.5%)": 727.1997706311183,
+        "Vol-adaptive (3 sigma)": 140.5904075254801,
+        "Vol-adaptive (1.5 sigma)": 283.2911332432621,
+        "Momentum (+-10%)": 85.66188991557516
+      },
+      "yardsticks": {
+        "Fee APR (fees earned)": {
+          "pairwise": 0.95,
+          "picks_best": 1.0,
+          "year_pairs": 1.0,
+          "year_true_order": true,
+          "year_best_right": true,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive mid (+-8%)",
+            "Vol-adaptive (3 sigma)",
+            "Momentum (+-10%)",
+            "Passive wide (+-25%)"
+          ]
+        },
+        "Beat HODL": {
+          "pairwise": 0.609,
+          "picks_best": 0.5,
+          "year_pairs": 0.8667,
+          "year_true_order": false,
+          "year_best_right": true,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Vol-adaptive (3 sigma)",
+            "Passive mid (+-8%)",
+            "Passive wide (+-25%)",
+            "Momentum (+-10%)"
+          ]
+        },
+        "Beat a passive full-range LP": {
+          "pairwise": 0.5923,
+          "picks_best": 0.4808,
+          "year_pairs": 0.9333,
+          "year_true_order": false,
+          "year_best_right": true,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Vol-adaptive (3 sigma)",
+            "Passive mid (+-8%)",
+            "Momentum (+-10%)",
+            "Passive wide (+-25%)"
+          ]
+        },
+        "Ukiyo Edge (as the hook computes it)": {
+          "pairwise": 0.691,
+          "picks_best": 0.6538,
+          "year_pairs": 1.0,
+          "year_true_order": true,
+          "year_best_right": true,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive mid (+-8%)",
+            "Vol-adaptive (3 sigma)",
+            "Momentum (+-10%)",
+            "Passive wide (+-25%)"
+          ]
+        }
+      }
+    },
+    "2023": {
+      "weeks": 52,
+      "true_order": [
+        "Vol-adaptive (1.5 sigma)",
+        "Vol-adaptive (3 sigma)",
+        "Tight chaser (+-1.5%)",
+        "Passive mid (+-8%)",
+        "Passive wide (+-25%)",
+        "Momentum (+-10%)"
+      ],
+      "true_skill_bps_per_week": {
+        "Passive wide (+-25%)": 2.733956197957899,
+        "Passive mid (+-8%)": 9.880020046959098,
+        "Tight chaser (+-1.5%)": 22.905545347298535,
+        "Vol-adaptive (3 sigma)": 23.562047741105918,
+        "Vol-adaptive (1.5 sigma)": 49.78905072822757,
+        "Momentum (+-10%)": -8.75354082488709
+      },
+      "yardsticks": {
+        "Fee APR (fees earned)": {
+          "pairwise": 0.7872,
+          "picks_best": 0.0192,
+          "year_pairs": 0.8,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Vol-adaptive (3 sigma)",
+            "Passive mid (+-8%)",
+            "Momentum (+-10%)",
+            "Passive wide (+-25%)"
+          ]
+        },
+        "Beat HODL": {
+          "pairwise": 0.5756,
+          "picks_best": 0.1346,
+          "year_pairs": 0.6667,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Passive mid (+-8%)",
+            "Vol-adaptive (3 sigma)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive wide (+-25%)",
+            "Tight chaser (+-1.5%)",
+            "Momentum (+-10%)"
+          ]
+        },
+        "Beat a passive full-range LP": {
+          "pairwise": 0.5346,
+          "picks_best": 0.0962,
+          "year_pairs": 0.5333,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Vol-adaptive (3 sigma)",
+            "Passive mid (+-8%)",
+            "Momentum (+-10%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive wide (+-25%)",
+            "Tight chaser (+-1.5%)"
+          ]
+        },
+        "Ukiyo Edge (as the hook computes it)": {
+          "pairwise": 0.6923,
+          "picks_best": 0.1538,
+          "year_pairs": 1.0,
+          "year_true_order": true,
+          "year_best_right": true,
+          "year_ranking": [
+            "Vol-adaptive (1.5 sigma)",
+            "Vol-adaptive (3 sigma)",
+            "Tight chaser (+-1.5%)",
+            "Passive mid (+-8%)",
+            "Passive wide (+-25%)",
+            "Momentum (+-10%)"
+          ]
+        }
+      }
+    },
+    "2024": {
+      "weeks": 52,
+      "true_order": [
+        "Vol-adaptive (1.5 sigma)",
+        "Vol-adaptive (3 sigma)",
+        "Passive mid (+-8%)",
+        "Passive wide (+-25%)",
+        "Tight chaser (+-1.5%)",
+        "Momentum (+-10%)"
+      ],
+      "true_skill_bps_per_week": {
+        "Passive wide (+-25%)": 0.9338918834443329,
+        "Passive mid (+-8%)": 6.528790526173887,
+        "Tight chaser (+-1.5%)": -9.66636871618033,
+        "Vol-adaptive (3 sigma)": 15.099584141604236,
+        "Vol-adaptive (1.5 sigma)": 37.27974397320888,
+        "Momentum (+-10%)": -13.6439891707899
+      },
+      "yardsticks": {
+        "Fee APR (fees earned)": {
+          "pairwise": 0.6179,
+          "picks_best": 0.0,
+          "year_pairs": 0.6,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Tight chaser (+-1.5%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive mid (+-8%)",
+            "Vol-adaptive (3 sigma)",
+            "Momentum (+-10%)",
+            "Passive wide (+-25%)"
+          ]
+        },
+        "Beat HODL": {
+          "pairwise": 0.5397,
+          "picks_best": 0.2308,
+          "year_pairs": 0.4,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Momentum (+-10%)",
+            "Passive wide (+-25%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Passive mid (+-8%)",
+            "Vol-adaptive (3 sigma)",
+            "Tight chaser (+-1.5%)"
+          ]
+        },
+        "Beat a passive full-range LP": {
+          "pairwise": 0.5308,
+          "picks_best": 0.1731,
+          "year_pairs": 0.8,
+          "year_true_order": false,
+          "year_best_right": false,
+          "year_ranking": [
+            "Passive mid (+-8%)",
+            "Vol-adaptive (1.5 sigma)",
+            "Vol-adaptive (3 sigma)",
+            "Passive wide (+-25%)",
+            "Momentum (+-10%)",
+            "Tight chaser (+-1.5%)"
+          ]
+        },
+        "Ukiyo Edge (as the hook computes it)": {
+          "pairwise": 0.6218,
+          "picks_best": 0.0385,
+          "year_pairs": 0.9333,
+          "year_true_order": false,
+          "year_best_right": true,
+          "year_ranking": [
+            "Vol-adaptive (1.5 sigma)",
+            "Vol-adaptive (3 sigma)",
+            "Passive mid (+-8%)",
+            "Passive wide (+-25%)",
+            "Momentum (+-10%)",
+            "Tight chaser (+-1.5%)"
+          ]
+        }
+      }
+    }
+  },
+  "summary_5_years": {
+    "Fee APR (fees earned)": {
+      "best": 1,
+      "exact": 1,
+      "pairs": 0.68
+    },
+    "Beat HODL": {
+      "best": 2,
+      "exact": 0,
+      "pairs": 0.6133
+    },
+    "Beat a passive full-range LP": {
+      "best": 2,
+      "exact": 0,
+      "pairs": 0.7333
+    },
+    "Ukiyo Edge (as the hook computes it)": {
+      "best": 5,
+      "exact": 4,
+      "pairs": 0.9867
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Scoreboard } from "@/components/Scoreboard";
 import { Method } from "@/components/Method";
 import { RealFlow } from "@/components/RealFlow";
+import { Yardsticks } from "@/components/Yardsticks";
 import "@/components/landing/landing.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function Research() {
           <nav className="nav">
             <a href="#scoreboard">Scoreboard</a>
             <a href="#rankings" className="hide-sm">Rankings</a>
+            <a href="#yardsticks" className="hide-sm">Yardsticks</a>
             <a href="#real-flow" className="hide-sm">Real trades</a>
             <a href="#method" className="hide-sm">Method</a>
             <ThemeToggle />
@@ -42,6 +44,7 @@ export default function Research() {
           </p>
         </section>
         <Scoreboard />
+        <Yardsticks />
         <RealFlow />
         <Method />
       </main>

@@ -35,13 +35,15 @@ TypeScript and Python in it was written after that, in public commits. Nothing p
 | 27 Nov | The developer kit: [`sdk/`](sdk/), a TypeScript SDK and `ukiyo` CLI (scoreboard, `explain <tx>`, Edge over a period, live feed, the hook's maths to the wei), cross-checked against the Solidity by shared test vectors; [`IUkiyoEdge`](src/interfaces/IUkiyoEdge.sol) for contracts that read Edge; a Lighthouse and DevTools pass on the site (accessibility, best practices and SEO 100 on every page in both themes; the landing page down from 5.6 MB to 0.5 MB, because the app no longer re-reads the swap history on every visit) |
 | 28 Nov | A per-vault deposit cap that the factory can require of every launch, for a guarded pilot, live on Unichain Sepolia after a fresh deploy; `backtest/track_record.py` and a README section on how long a record takes to show skill; the docs corrected where they overstated (test counts, "never high", the live board's fee ranking) |
 | 29 Nov | The app shows a used-up LVR bond as paid out to depositors (how much, over how many epochs) instead of "never posted"; the live board says it is a testnet replay and links the real-price verdict; faucet links for test ETH; the explainer cut to nine slides |
-| 30 Nov | A warning before a wallet runs out of gas for a mint; vault history ships with each deploy through the block indexer, so the track record shows at once; the live deployment re-verified end to end (below) |
+| 30 Nov | A loss that uses up a curator's whole bond now locks the curator out (no rebalancing, no new deposits, skipped by the skill router) until the bond is posted back, redeployed on Unichain Sepolia and source-verified; a comparison with other ways of ranking curators (README and explainer); a warning before a wallet runs out of gas for a mint; vault history ships with each deploy through the block indexer; the first deployment verified end to end (below) |
 
 `git log --reverse` shows the full history, one focused commit at a time.
 
-## Live evidence (Unichain Sepolia, 30 Nov 2026)
+## Live evidence (Unichain Sepolia, first deployment, 28–30 Nov 2026)
 
-What `cd sdk && npm run verify:live` and the explorer show against the live chain today:
+What `cd sdk && npm run verify:live` and the explorer showed against the chain on 30 Nov, for the deployment with hook
+[`0x8040bd84e07EAfc25D5ED8053AB7ad3F99a9eAc0`](https://sepolia.uniscan.xyz/address/0x8040bd84e07EAfc25D5ED8053AB7ad3F99a9eAc0) (its events stay on chain; the
+current deployment, with the bond lockout below, is in the README):
 
 - Every deployed contract (hook, lens, factory, skill router, four vaults) is byte-for-byte this repository's code, and
   the source is verified on Uniscan and Sourcify.
@@ -52,7 +54,8 @@ What `cd sdk && npm run verify:live` and the explorer show against the live chai
 - Since deployment the hook has charged curators about $594K of arbitrage loss and refused about $163K of arbitrage fees
   as income (test tokens, driven by a bot replaying BTC/USD 2024).
 - The Tight Chaser vault's 10,000 tUSD LVR bond was paid to its depositors over three epochs whose loss went past its
-  budget (`BondPenalty` events), with no keeper and no oracle.
+  budget (`BondPenalty` events), with no keeper and no oracle. That vault then kept managing with no bond left, which
+  is why the current deployment locks a curator out once its bond is used up.
 
 ## What is reused, and credited
 
@@ -72,7 +75,7 @@ spike netting, the anchoring and dual-measurement rules, and the vault mechanics
 ## How to check the claims
 
 ```bash
-forge test                                   # 118 tests + 6 stateful invariants, canonical PoolManager bytecode
+forge test                                   # 121 tests + 6 stateful invariants, canonical PoolManager bytecode
 forge test --isolate --match-test test_gas -vv # the README's gas table
 cd backtest && uv run --no-project --with numpy --with numba python experiments.py   # every BTC backtest number
 cd backtest && uv run --no-project --with numpy python fetch_eth.py && uv run --no-project --with numpy --with numba python multiyear.py   # four years of ETH

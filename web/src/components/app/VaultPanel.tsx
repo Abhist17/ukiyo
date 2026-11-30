@@ -158,7 +158,7 @@ export function VaultPanel({ v, live }: { v: VaultLive; live: Live }) {
             {v.bond > 0
               ? `pays you any epoch loss beyond ${v.budgetBps} bps of value${paid > 0 ? `; ${usd(paid)} paid to depositors so far` : ""}`
               : paid > 0
-                ? `${usd(paid)} paid to depositors over ${paidEpochs} bad epoch${paidEpochs === 1 ? "" : "s"}; nothing left to cover the next`
+                ? `${usd(paid)} paid to depositors over ${paidEpochs} bad epoch${paidEpochs === 1 ? "" : "s"}. The curator is locked out (no rebalancing, no new deposits) until it posts the bond back`
                 : "the curator has not posted a bond"}
           </small>
         </div>

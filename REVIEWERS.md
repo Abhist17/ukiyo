@@ -36,7 +36,7 @@ git clone --recurse-submodules https://github.com/Abhist17/ukiyo && cd ukiyo
 Or one piece at a time:
 
 ```bash
-forge test                                   # 118 tests + 6 stateful invariants, canonical PoolManager bytecode
+forge test                                   # 121 tests + 6 stateful invariants, canonical PoolManager bytecode
 forge test --match-test testFuzz_ledgersMatchReferenceReplay   # differential fuzz: hook ledgers = independent replay
 forge test --isolate --match-test test_gas -vv # gas of the swap path and the vault paths
 cd sdk && npm install && npm run verify:live # the live deployment is this repo's code, its books replayed to the wei

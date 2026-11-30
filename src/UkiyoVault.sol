@@ -236,6 +236,11 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
     /// @notice The curator is on probation while `epoch` is below this.
     uint256 public probationUntil;
 
+    /// @notice Nonzero once a loss used up the whole LVR bond: the bond the curator must post back (what it held before
+    ///         that loss, and at least `minBond`). Until then the vault counts as on probation: the curator cannot move
+    ///         the range, the skill router sends it nothing and no new deposits are taken. Depositors can always leave.
+    uint256 public bondRequired;
+
     /// @notice Epochs whose Edge return has been recorded (those that started with capital).
     uint256 public edgeEpochs;
 
@@ -298,6 +303,12 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
     /// @notice The epoch overshot the LVR budget by `overshoot`; `penalty` moved from the bond to the vault.
     event BondPenalty(uint256 indexed epoch, uint256 overshoot, uint256 penalty);
 
+    /// @notice A loss used up the whole bond in epoch `epoch`; the curator is locked out until `required` is posted back.
+    event BondExhausted(uint256 indexed epoch, uint256 required);
+
+    /// @notice The bond is back to `bond`, at least what was required: the curator may manage the vault again.
+    event BondRestored(uint256 bond);
+
     /// @notice The curator posted `amount` of token1 as bond.
     event BondPosted(uint256 amount);
 
@@ -355,6 +366,9 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
 
     /// @notice The curator is on probation until epoch `until` and cannot move the range.
     error OnProbation(uint256 until);
+
+    /// @notice The bond ran out; it must be posted back up to `required` before the curator manages or anyone deposits.
+    error BondNotPostedBack(uint256 required);
 
     /// @notice A fee or budget is above its cap.
     error AboveCap(uint256 bps, uint256 cap);
@@ -442,6 +456,8 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
     /// @dev Escrow `amount0`/`amount1` from the caller as `receiver`'s deposit request for the current epoch.
     function _requestDeposit(address receiver, uint256 amount0, uint256 amount1) internal {
         if (amount0 == 0 && amount1 == 0) revert ZeroAmount();
+        // no new money for a curator whose bond is used up
+        _bondInPlace();
         uint256 e = epoch;
         if (_depositorSlot[e][receiver] == 0) {
             if (_depositors[e].length >= MAX_DEPOSITORS_PER_EPOCH) revert EpochFull();
@@ -585,9 +601,15 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
     /// @param amount token1 to add to the bond.
     function postBond(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
-        bond += amount;
+        uint256 b = bond + amount;
+        bond = b;
         token1.safeTransferFrom(msg.sender, address(this), amount);
         emit BondPosted(amount);
+        uint256 required = bondRequired;
+        if (required != 0 && b >= required) {
+            bondRequired = 0;
+            emit BondRestored(b);
+        }
     }
 
     /// @notice Ask for bond back. It is paid at the next settlement, after that epoch's penalty, so a curator cannot
@@ -784,6 +806,13 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
         // the only external calls before this are the hook's views; callers are nonReentrant
         // forge-lint: disable-next-line(reentrancy-events)
         emit BondPenalty(e, overshoot, penalty);
+        if (penalty == b) {
+            // nothing left to cover the next bad epoch: lock the curator out until the bond is posted back
+            uint256 required = b > minBond ? b : minBond;
+            bondRequired = required;
+            // forge-lint: disable-next-line(reentrancy-events)
+            emit BondExhausted(e, required);
+        }
     }
 
     /// @dev Performance fee: add the epoch's Edge per share, and if it is above the high-water mark, pay the curator
@@ -878,15 +907,23 @@ contract UkiyoVault is ERC20, ReentrancyGuard, IUnlockCallback {
         if (p > lo) amount1 = SqrtPriceMath.getAmount1Delta(lo, p < hi ? p : hi, l, false);
     }
 
-    /// @notice Whether the curator is on probation and cannot move the range this epoch.
+    /// @notice Whether the curator is on probation and cannot move the range this epoch: after a drawdown of the Edge
+    ///         index, or while a used-up bond has not been posted back.
     function onProbation() public view returns (bool) {
-        return epoch < probationUntil;
+        return epoch < probationUntil || bondRequired != 0;
     }
 
-    /// @dev Reverts while the curator is on probation.
+    /// @dev Reverts while the curator is on probation or its bond is used up.
     function _notOnProbation() internal view {
         uint256 until = probationUntil;
         if (epoch < until) revert OnProbation(until);
+        _bondInPlace();
+    }
+
+    /// @dev Reverts while a used-up bond has not been posted back.
+    function _bondInPlace() internal view {
+        uint256 required = bondRequired;
+        if (required != 0) revert BondNotPostedBack(required);
     }
 
     /// @dev Reverts unless the caller is the curator.

@@ -142,7 +142,13 @@ export function VaultsTab({ live }: { live: Live }) {
                         <div>
                           <b>
                             {v.name}
-                            {v.onProbation && <em className="tag warn" title="Its Edge index fell past the probation drawdown: it cannot rebalance for a few epochs">probation</em>}
+                            {v.onProbation && (
+                          v.bond === 0 && (acct?.[v.i]?.penalties ?? 0) > 0 ? (
+                            <em className="tag warn" title="Losses used up its whole bond: it cannot rebalance or take deposits until the bond is posted back">locked: bond used up</em>
+                          ) : (
+                            <em className="tag warn" title="Its Edge index fell past the probation drawdown: it cannot rebalance for a few epochs">probation</em>
+                          )
+                        )}
                             {v.launched && <em className="tag" title="Launched by its curator through the factory">open launch</em>}
                           </b>
                           <span>{v.style}</span>

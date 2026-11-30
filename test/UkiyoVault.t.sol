@@ -557,6 +557,92 @@ contract UkiyoVaultTest is Test {
         _assertSolvent();
     }
 
+    /// @notice A loss that uses up the whole bond locks the curator out, like probation, until the bond is posted back
+    ///         to what it was: no rebalancing, no new deposits, nothing from the skill router. Depositors can still leave.
+    function test_usedUpBondLocksTheCuratorOutUntilPostedBack() public {
+        UkiyoVault v = _vaultWith(0, 0); // no drawdown probation, so only the bond can lock it
+        vm.prank(alice);
+        v.requestDeposit(100e18, 100e18);
+        _settleVault(v);
+        _postBondTo(v, 1e9); // far smaller than the epoch's loss
+        _losingEpoch();
+        vm.expectEmit(address(v));
+        emit UkiyoVault.BondExhausted(v.epoch(), 1e9);
+        _settleVault(v);
+        assertEq(v.bond(), 0, "the bond paid out in full");
+        assertEq(v.bondRequired(), 1e9, "what it held before the loss");
+        assertTrue(v.onProbation(), "counts as probation, so routers skip it");
+
+        vm.startPrank(curator);
+        vm.expectRevert(abi.encodeWithSelector(UkiyoVault.BondNotPostedBack.selector, 1e9));
+        v.rebalance(-500, 500);
+        vm.expectRevert(abi.encodeWithSelector(UkiyoVault.BondNotPostedBack.selector, 1e9));
+        v.rebalanceWithSwap(-500, 500, true, 1);
+        vm.stopPrank();
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(UkiyoVault.BondNotPostedBack.selector, 1e9));
+        v.requestDeposit(1e18, 1e18);
+
+        // depositors can always leave
+        uint256 shares = v.balanceOf(alice) / 2;
+        vm.prank(alice);
+        v.requestRedeem(shares);
+
+        // a token top-up is not enough; posting back what it held lifts the lock
+        _postBondTo(v, 1e9 - 1);
+        assertTrue(v.onProbation(), "still short");
+        token1.mint(curator, 1e9);
+        vm.startPrank(curator);
+        token1.approve(address(v), 1e9);
+        vm.expectEmit(address(v));
+        emit UkiyoVault.BondRestored(2e9 - 1);
+        v.postBond(1e9);
+        vm.stopPrank();
+        assertEq(v.bondRequired(), 0);
+        assertFalse(v.onProbation());
+        vm.prank(curator);
+        v.rebalance(-500, 500);
+        vm.prank(alice);
+        v.requestDeposit(1e18, 1e18);
+    }
+
+    /// @notice The bond to post back is at least `minBond`, even when less than that was left when it ran out.
+    function test_usedUpBondMustBePostedBackToAtLeastTheMinimum() public {
+        UkiyoVault v = _vaultWith(0, 5e9);
+        vm.prank(alice);
+        v.requestDeposit(100e18, 100e18);
+        _settleVault(v);
+        _postBondTo(v, 1e9); // below its own minimum: penalties still take from it
+        _losingEpoch();
+        _settleVault(v);
+        assertEq(v.bondRequired(), 5e9, "never below minBond");
+    }
+
+    /// @notice The skill router sends nothing to a curator whose bond is used up.
+    function test_routerSkipsACuratorWithoutItsBond() public {
+        UkiyoVault shaky = _vaultWith(0, 0);
+        (UkiyoSkillRouter r, UkiyoVault[] memory list) = _router(shaky);
+        vm.prank(alice);
+        shaky.requestDeposit(100e18, 100e18);
+        _settleVault(shaky);
+        _postBondTo(shaky, 1e9);
+        _losingEpoch();
+        _settleVault(shaky);
+        assertGt(shaky.bondRequired(), 0);
+        uint256[] memory w = r.weights(list);
+        assertEq(w[1], 0, "nothing to the curator without its bond");
+        assertEq(w[0], 10_000);
+    }
+
+    /// @dev Post `amount` of bond to `v` from the curator.
+    function _postBondTo(UkiyoVault v, uint256 amount) internal {
+        token1.mint(curator, amount);
+        vm.startPrank(curator);
+        token1.approve(address(v), amount);
+        v.postBond(amount);
+        vm.stopPrank();
+    }
+
     function test_lossesWithinTheBudgetCostNothing() public {
         _deposit(alice, 10e18, 10e18);
         vm.prank(curator);

@@ -37,10 +37,10 @@ import { lensAbi } from "./abi"; // from out/UkiyoLens.sol/UkiyoLens.json
 
 const client = createPublicClient({ chain: unichainSepolia, transport: http() });
 const [pool, rows] = await client.readContract({
-  address: "0x6BEdA8aBAd4d22cdc4737524ea257898E511149A", // UkiyoLens
+  address: "0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F", // UkiyoLens
   abi: lensAbi,
   functionName: "scoreboard",
-  args: ["0x8040bd84e07EAfc25D5ED8053AB7ad3F99a9eAc0"], // UkiyoHook
+  args: ["0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0"], // UkiyoHook
 });
 // rank curators by size-neutral skill: rows.filter((r) => r.isVault).sort((a, b) => Number(b.edgeIndex - a.edgeIndex))
 ```
@@ -85,8 +85,8 @@ ordinary users need not.
 
 | Contract | Address |
 | --- | --- |
-| UkiyoHook | `0x8040bd84e07EAfc25D5ED8053AB7ad3F99a9eAc0` |
-| UkiyoLens | `0x6BEdA8aBAd4d22cdc4737524ea257898E511149A` |
-| UkiyoFactory | `0x07F6Ecfc91b7c635518bb85F6616FbccA8eA26Bd` |
-| UkiyoSkillRouter | `0x384F81f8aCdeb877555E948c4e97764802495924` |
+| UkiyoHook | `0xeF20e61ea3B09D4c98425015DddD24d3E25b2aC0` |
+| UkiyoLens | `0x53483D08D178BCe95A0bF1706B71D5dea1e29d1F` |
+| UkiyoFactory | `0xCdbF8bA20ddEDC54b4A922914F02047723617590` |
+| UkiyoSkillRouter | `0x9B483B833D25Dba31267867eBF7C972c74dBBda9` |
 | PoolManager (canonical) | `0x00B036B58a818B1BC34d502D3fE730Db729e62AC` |

@@ -24,6 +24,23 @@ Edge = user fees + user price impact − arbitrage loss
 
 Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and Curation*).
 
+**At a glance**
+
+- **It picks the right curator.** Paid on each yardstick over five real years (BTC 2024, ETH 2021–24), the truly best
+  curator is picked by Edge 5 of 5 years, by beating a passive LP 2, by beating HODL 2, by fee APR 1
+  ([how it compares](#how-it-compares)).
+- **It acts on what it measures, with no admin.** On the live deployment a curator used up its bond: it was locked out,
+  its vault moved to full range, Autopilot moved its depositors to the skilled curators, and it came back only after
+  posting the bond again ([below](#curator-vaults)).
+- **What is live is this code.** `npm run verify:live` checks every deployed contract byte for byte against this
+  repository, every swap's classification against its real tip, and replays every ledger to the wei.
+- **Tested to break.** 136 tests and 6 stateful invariants; a [mutation check](test/mutation/results.md) plants 39 bugs
+  and the suite catches all 39; [13 attacks](SECURITY.md) fixed or ruled out by test.
+- **Real flow, too.** On a real day of Unichain mainnet trading, arbitrage took back 39–64% of what fee APR reports
+  ([real trades](#on-real-unichain-trades-mainnet-read-only)).
+
+![On the live deployment: a curator's bond ran out, it was locked out, safe mode and Autopilot moved the money, the bond was posted back](assets/lockout-cycle.png)
+
 **Live:** [ukiyo-ochre.vercel.app](https://ukiyo-ochre.vercel.app) · Unichain Sepolia hook
 [`0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0`](https://sepolia.uniscan.xyz/address/0x8Cd95bFa3ca661176F8e0239af2c7995B1282aC0) · **Reviewing?** Start with
 [`REVIEWERS.md`](REVIEWERS.md) (the short path). **Integrating?** [`INTEGRATING.md`](INTEGRATING.md). **Built when?**

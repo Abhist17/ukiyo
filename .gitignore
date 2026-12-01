@@ -21,3 +21,4 @@ backtest/*.npz
 broadcast/**/run-[0-9]*.json
 backtest/results/unichain_edge_cache.json
 backtest/results/unichain_edge.log
+backtest/results/yardsticks.log

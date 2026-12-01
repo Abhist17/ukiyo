@@ -51,6 +51,8 @@ export const DEPLOYMENTS_JSON = {
         "style": "Vol-adaptive: width follows recent volatility",
         "symbol": "ukVOL"
       }
-    ]
+    ],
+    "autopilot": "0xf56953f0283aec96B1017957A8A583381ac5112B",
+    "incentives": "0xbD72539FcA6eb1e464568A5FAb969222e5109996"
   }
 } as const;

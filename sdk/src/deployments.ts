@@ -11,6 +11,10 @@ export interface Deployment {
   lens?: Address;
   factory?: Address;
   skillRouter?: Address;
+  /** UkiyoAutopilot: moves enrolled depositors out of a locked curator and back in by skill. */
+  autopilot?: Address;
+  /** A demo EdgeIncentives program: liquidity incentives paid for new Edge only. */
+  incentives?: Address;
   token0: Address;
   token1: Address;
   fee: number;

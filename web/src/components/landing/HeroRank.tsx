@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { CURATORS, pairAgreement, pct, ranks, total, type MetricKey } from "@/lib/data";
+import yardsticks from "@/data/yardsticks.json";
 
-const VIEWS: { key: MetricKey; label: string; note: string }[] = [
+const VIEWS: { key: MetricKey | "passive"; label: string; note: string }[] = [
   { key: "fees", label: "Fee APR", note: "crowns the curator trading most against arbitrageurs" },
   { key: "hodl", label: "Beat HODL", note: "crowns whoever the price happened to favour" },
+  { key: "passive", label: "Beat a passive LP", note: "ranks a profitable curator last" },
   { key: "edge", label: "Ukiyo Edge", note: "matches each curator's true hedged P&L" },
 ];
+
+/** The year's totals when each curator is paid on beating a passive full-range LP (backtest/yardsticks.py). */
+const PASSIVE = yardsticks.btc2024.yardsticks["Beat a passive full-range LP"].year_total_bps;
 
 const ROW = 52;
 
@@ -27,7 +32,7 @@ export function HeroRank() {
   const truth = total("5bps", "truth");
   const trueRank = ranks(truth);
   const view = VIEWS[v];
-  const vals = total("5bps", view.key);
+  const vals = view.key === "passive" ? PASSIVE : total("5bps", view.key);
   const r = ranks(vals);
   const agree = pairAgreement(vals, truth);
   const isEdge = view.key === "edge";

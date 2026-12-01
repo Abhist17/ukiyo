@@ -98,6 +98,8 @@ export default function Docs() {
         ...(DEP.lens ? [["Lens (UkiyoLens)", DEP.lens] as [string, string]] : []),
         ...(DEP.factory ? [["Factory (UkiyoFactory)", DEP.factory] as [string, string]] : []),
         ...(DEP.skillRouter ? [["Skill router (UkiyoSkillRouter)", DEP.skillRouter] as [string, string]] : []),
+        ...(DEP.autopilot ? [["Autopilot (UkiyoAutopilot)", DEP.autopilot] as [string, string]] : []),
+        ...(DEP.incentives ? [["Incentives example (EdgeIncentives)", DEP.incentives] as [string, string]] : []),
         ...DEP.vaults.map((v) => [`Vault ${v.sleeveId}: ${v.name.replace("Ukiyo ", "")}`, v.address] as [string, string]),
         ["PoolManager (canonical v4)", DEP.poolManager],
         ["Swap router (PoolSwapTest)", DEP.router],

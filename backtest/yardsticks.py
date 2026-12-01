@@ -50,6 +50,7 @@ def evaluate(P, seed):
     best = int(np.argmax(skill))
     true_order = list(np.argsort(-skill))
     res = {"weeks": int(truth.shape[0]), "true_order": [X.CURATORS[i] for i in true_order],
+           "truth_total_bps": [round(float(v), 2) for v in truth.sum(0)],
            "true_skill_bps_per_week": dict(zip(X.CURATORS, map(float, skill))), "yardsticks": {}}
     for name, y in yard.items():
         weekly = [X.pairwise_acc(y[w], skill) for w in range(truth.shape[0])]
@@ -62,6 +63,7 @@ def evaluate(P, seed):
             "year_true_order": order == true_order,
             "year_best_right": int(order[0]) == best,
             "year_ranking": [X.CURATORS[i] for i in order],
+            "year_total_bps": [round(float(v), 2) for v in year],
         }
     return res
 
@@ -87,6 +89,15 @@ def main():
             start, n = multiyear.year_slice(t, y)
             res["eth"][str(y)] = evaluate(real_path(eth, seed=7, start=start, minutes=n), y)
             show(f"Binance ETH/USDT {y} (out of sample)", res["eth"][str(y)])
+        runs = [res["btc2024"], *res["eth"].values()]
+        res["summary_5_years"] = {
+            name: {
+                "best": sum(r["yardsticks"][name]["year_best_right"] for r in runs),
+                "exact": sum(r["yardsticks"][name]["year_true_order"] for r in runs),
+                "pairs": round(sum(r["yardsticks"][name]["year_pairs"] for r in runs) / len(runs), 4),
+            }
+            for name in res["btc2024"]["yardsticks"]
+        }
     json.dump(res, open(os.path.join(HERE, "results", "yardsticks.json"), "w"), indent=2)
 
 

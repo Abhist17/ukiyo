@@ -250,6 +250,8 @@ function info() {
       ["UkiyoLens", d.lens ?? "–"],
       ["UkiyoFactory", d.factory ?? "–"],
       ["UkiyoSkillRouter", d.skillRouter ?? "–"],
+      ["UkiyoAutopilot", d.autopilot ?? "–"],
+      ["EdgeIncentives (example)", d.incentives ?? "–"],
       ["PoolManager", d.poolManager],
       ...d.vaults.map((v) => [`vault ${v.sleeveId}: ${v.name}`, v.address]),
     ],

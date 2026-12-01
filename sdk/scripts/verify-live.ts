@@ -60,6 +60,8 @@ const targets: [string, Address, string][] = [
   ["UkiyoLens", dep.lens!, "UkiyoLens.sol/UkiyoLens.json"],
   ["UkiyoFactory", dep.factory!, "UkiyoFactory.sol/UkiyoFactory.json"],
   ["UkiyoSkillRouter", dep.skillRouter!, "UkiyoSkillRouter.sol/UkiyoSkillRouter.json"],
+  ...(dep.autopilot ? [["UkiyoAutopilot", dep.autopilot, "UkiyoAutopilot.sol/UkiyoAutopilot.json"] as [string, Address, string]] : []),
+  ...(dep.incentives ? [["EdgeIncentives (example)", dep.incentives, "EdgeIncentives.sol/EdgeIncentives.json"] as [string, Address, string]] : []),
   ...dep.vaults.map((v) => [`UkiyoVault ${v.symbol}`, v.address, "UkiyoVault.sol/UkiyoVault.json"] as [string, Address, string]),
   ...factoryVaults.map((a, k) => [`UkiyoVault (launched #${k})`, a, "UkiyoVault.sol/UkiyoVault.json"] as [string, Address, string]),
 ];

@@ -17,6 +17,14 @@
       "Passive wide (+-25%)",
       "Momentum (+-10%)"
     ],
+    "truth_total_bps": [
+      194.23,
+      653.63,
+      1008.34,
+      1322.9,
+      2605.17,
+      -270.35
+    ],
     "true_skill_bps_per_week": {
       "Passive wide (+-25%)": 3.735199369050396,
       "Passive mid (+-8%)": 12.569784291287842,
@@ -39,6 +47,14 @@
           "Passive mid (+-8%)",
           "Momentum (+-10%)",
           "Passive wide (+-25%)"
+        ],
+        "year_total_bps": [
+          2784.06,
+          8114.09,
+          41019.58,
+          9971.72,
+          18563.04,
+          5783.74
         ]
       },
       "Beat HODL": {
@@ -54,6 +70,14 @@
           "Passive mid (+-8%)",
           "Vol-adaptive (3 sigma)",
           "Tight chaser (+-1.5%)"
+        ],
+        "year_total_bps": [
+          -891.7,
+          -1498.37,
+          -5414.51,
+          -1579.27,
+          57.41,
+          -522.69
         ]
       },
       "Beat a passive full-range LP": {
@@ -69,6 +93,14 @@
           "Momentum (+-10%)",
           "Passive wide (+-25%)",
           "Tight chaser (+-1.5%)"
+        ],
+        "year_total_bps": [
+          -2251.19,
+          -2019.76,
+          -5179.15,
+          -1036.6,
+          38.77,
+          -2245.44
         ]
       },
       "Ukiyo Edge (as the hook computes it)": {
@@ -84,6 +116,14 @@
           "Passive mid (+-8%)",
           "Passive wide (+-25%)",
           "Momentum (+-10%)"
+        ],
+        "year_total_bps": [
+          164.38,
+          566.07,
+          746.82,
+          1190.99,
+          2355.69,
+          -336.83
         ]
       }
     }
@@ -98,6 +138,14 @@
         "Momentum (+-10%)",
         "Passive mid (+-8%)",
         "Tight chaser (+-1.5%)"
+      ],
+      "truth_total_bps": [
+        -4208.46,
+        -9133.01,
+        -42131.68,
+        -3467.12,
+        -5409.44,
+        -8194.73
       ],
       "true_skill_bps_per_week": {
         "Passive wide (+-25%)": -80.93191105859547,
@@ -121,6 +169,14 @@
             "Momentum (+-10%)",
             "Vol-adaptive (3 sigma)",
             "Passive wide (+-25%)"
+          ],
+          "year_total_bps": [
+            9212.84,
+            25676.37,
+            114266.29,
+            13771.09,
+            26098.41,
+            15875.52
           ]
         },
         "Beat HODL": {
@@ -136,6 +192,14 @@
             "Passive wide (+-25%)",
             "Passive mid (+-8%)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            -7644.86,
+            -10352.53,
+            -52364.22,
+            -3715.56,
+            -7437.97,
+            -3497.73
           ]
         },
         "Beat a passive full-range LP": {
@@ -151,6 +215,14 @@
             "Passive mid (+-8%)",
             "Passive wide (+-25%)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            -7929.59,
+            -7148.93,
+            -50418.73,
+            -2198.28,
+            -4773.51,
+            -1913.74
           ]
         },
         "Ukiyo Edge (as the hook computes it)": {
@@ -166,6 +238,14 @@
             "Momentum (+-10%)",
             "Passive mid (+-8%)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            -3953.55,
+            -8955.17,
+            -40520.1,
+            -3452.47,
+            -5541.2,
+            -7736.53
           ]
         }
       }
@@ -179,6 +259,14 @@
         "Vol-adaptive (3 sigma)",
         "Momentum (+-10%)",
         "Passive wide (+-25%)"
+      ],
+      "truth_total_bps": [
+        2485.18,
+        7802.27,
+        37814.39,
+        7310.7,
+        14731.14,
+        4454.42
       ],
       "true_skill_bps_per_week": {
         "Passive wide (+-25%)": 47.791957701903435,
@@ -202,6 +290,14 @@
             "Vol-adaptive (3 sigma)",
             "Momentum (+-10%)",
             "Passive wide (+-25%)"
+          ],
+          "year_total_bps": [
+            9775.71,
+            27892.37,
+            134886.87,
+            19930.34,
+            38194.95,
+            18187.87
           ]
         },
         "Beat HODL": {
@@ -217,6 +313,14 @@
             "Passive mid (+-8%)",
             "Passive wide (+-25%)",
             "Momentum (+-10%)"
+          ],
+          "year_total_bps": [
+            2315.06,
+            6843.75,
+            32111.54,
+            8982.02,
+            14085.47,
+            2021.3
           ]
         },
         "Beat a passive full-range LP": {
@@ -232,6 +336,14 @@
             "Passive mid (+-8%)",
             "Momentum (+-10%)",
             "Passive wide (+-25%)"
+          ],
+          "year_total_bps": [
+            2132.68,
+            6136.61,
+            29337.58,
+            6383.83,
+            12419.44,
+            2796.0
           ]
         },
         "Ukiyo Edge (as the hook computes it)": {
@@ -247,6 +359,14 @@
             "Vol-adaptive (3 sigma)",
             "Momentum (+-10%)",
             "Passive wide (+-25%)"
+          ],
+          "year_total_bps": [
+            1949.87,
+            6129.12,
+            29740.7,
+            5839.18,
+            11780.54,
+            3246.23
           ]
         }
       }
@@ -260,6 +380,14 @@
         "Passive mid (+-8%)",
         "Passive wide (+-25%)",
         "Momentum (+-10%)"
+      ],
+      "truth_total_bps": [
+        142.17,
+        513.76,
+        1191.09,
+        1225.23,
+        2589.03,
+        -455.18
       ],
       "true_skill_bps_per_week": {
         "Passive wide (+-25%)": 2.733956197957899,
@@ -283,6 +411,14 @@
             "Passive mid (+-8%)",
             "Momentum (+-10%)",
             "Passive wide (+-25%)"
+          ],
+          "year_total_bps": [
+            2261.97,
+            6625.15,
+            33867.74,
+            8304.31,
+            15511.18,
+            4907.11
           ]
         },
         "Beat HODL": {
@@ -298,6 +434,14 @@
             "Passive wide (+-25%)",
             "Tight chaser (+-1.5%)",
             "Momentum (+-10%)"
+          ],
+          "year_total_bps": [
+            -153.66,
+            1774.55,
+            -229.59,
+            1441.69,
+            251.51,
+            -3453.92
           ]
         },
         "Beat a passive full-range LP": {
@@ -313,6 +457,14 @@
             "Vol-adaptive (1.5 sigma)",
             "Passive wide (+-25%)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            -881.87,
+            641.41,
+            -1196.78,
+            919.19,
+            -827.82,
+            -742.86
           ]
         },
         "Ukiyo Edge (as the hook computes it)": {
@@ -328,6 +480,14 @@
             "Passive mid (+-8%)",
             "Passive wide (+-25%)",
             "Momentum (+-10%)"
+          ],
+          "year_total_bps": [
+            120.7,
+            444.82,
+            1090.78,
+            1113.37,
+            2392.53,
+            -493.69
           ]
         }
       }
@@ -341,6 +501,14 @@
         "Passive wide (+-25%)",
         "Tight chaser (+-1.5%)",
         "Momentum (+-10%)"
+      ],
+      "truth_total_bps": [
+        48.56,
+        339.5,
+        -502.65,
+        785.18,
+        1938.55,
+        -709.49
       ],
       "true_skill_bps_per_week": {
         "Passive wide (+-25%)": 0.9338918834443329,
@@ -364,6 +532,14 @@
             "Vol-adaptive (3 sigma)",
             "Momentum (+-10%)",
             "Passive wide (+-25%)"
+          ],
+          "year_total_bps": [
+            4115.72,
+            11949.06,
+            59110.82,
+            10631.65,
+            20296.26,
+            8108.8
           ]
         },
         "Beat HODL": {
@@ -379,6 +555,14 @@
             "Passive mid (+-8%)",
             "Vol-adaptive (3 sigma)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            -280.67,
+            -1572.91,
+            -7542.42,
+            -3453.96,
+            -987.59,
+            2754.79
           ]
         },
         "Beat a passive full-range LP": {
@@ -394,6 +578,14 @@
             "Passive wide (+-25%)",
             "Momentum (+-10%)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            -1841.85,
+            603.09,
+            -6378.92,
+            -954.43,
+            -747.26,
+            -2481.33
           ]
         },
         "Ukiyo Edge (as the hook computes it)": {
@@ -409,6 +601,14 @@
             "Passive wide (+-25%)",
             "Momentum (+-10%)",
             "Tight chaser (+-1.5%)"
+          ],
+          "year_total_bps": [
+            22.93,
+            191.53,
+            -1104.31,
+            609.61,
+            1554.21,
+            -758.42
           ]
         }
       }

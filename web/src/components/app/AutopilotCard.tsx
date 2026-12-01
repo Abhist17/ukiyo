@@ -1,10 +1,44 @@
 "use client";
 
 import { useAccount, useReadContract, useReadContracts } from "wagmi";
-import { maxUint256 } from "viem";
+import { useQuery } from "@tanstack/react-query";
+import { decodeEventLog, formatEther, maxUint256, type Hex } from "viem";
 import { autopilotAbi, vaultAbi } from "@/lib/abi";
 import type { Live } from "@/lib/useUkiyo";
-import { CHAIN, CHAIN_LABEL, DEP } from "@/lib/chain";
+import { CHAIN, CHAIN_LABEL, DEP, short } from "@/lib/chain";
+import { INDEXER } from "@/lib/vaultEvents";
+
+type Move = { block: bigint; name: "Evacuated" | "Moved"; user: string; from: string; a0: bigint; a1: bigint };
+
+/** The autopilot's recent moves, from the block indexer (one request; empty if it is unavailable). */
+function useMoves() {
+  const ap = DEP?.autopilot;
+  const api = INDEXER[CHAIN.id];
+  return useQuery({
+    queryKey: ["autopilot-moves", ap],
+    enabled: !!ap && !!api,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<Move[]> => {
+      const res = await fetch(`${api}?module=logs&action=getLogs&address=${ap}&fromBlock=${DEP!.deployBlock}&toBlock=latest`);
+      const body = (await res.json()) as { status: string; result: { blockNumber: Hex; data: Hex; topics: Hex[] }[] };
+      if (body.status !== "1") return [];
+      const out: Move[] = [];
+      for (const l of body.result) {
+        try {
+          const ev = decodeEventLog({ abi: autopilotAbi, data: l.data, topics: l.topics as [Hex, ...Hex[]] });
+          const a = ev.args as Record<string, unknown>;
+          if (ev.eventName === "Evacuated")
+            out.push({ block: BigInt(l.blockNumber), name: "Evacuated", user: a.user as string, from: a.from as string, a0: 0n, a1: 0n });
+          if (ev.eventName === "Moved")
+            out.push({ block: BigInt(l.blockNumber), name: "Moved", user: a.user as string, from: a.from as string, a0: a.amount0 as bigint, a1: a.amount1 as bigint });
+        } catch {
+          // a plan change
+        }
+      }
+      return out.reverse().slice(0, 6);
+    },
+  });
+}
 import { useTx } from "./useTx";
 import { TxStatus } from "./TxStatus";
 
@@ -35,7 +69,9 @@ export function AutopilotCard({ live }: { live: Live }) {
     ]),
     query: { enabled: !!ap && !!address, refetchInterval: 10_000 },
   });
+  const moves = useMoves();
   if (!ap) return null;
+  const nameOf = (a: string) => live.vaults.find((v) => v.address.toLowerCase() === a.toLowerCase())?.name ?? short(a as Hex);
 
   const on = (plan?.length ?? 0) > 0;
   const approved = (i: number) => ((per?.[2 * i]?.result as bigint | undefined) ?? 0n) > 0n;
@@ -85,6 +121,24 @@ export function AutopilotCard({ live }: { live: Live }) {
         <button className="btn" disabled={!ready || tx.state.status === "pending"} onClick={turnOn}>
           Turn on autopilot
         </button>
+      )}
+      {(moves.data?.length ?? 0) > 0 && (
+        <div className="history">
+          <p className="label-sm">Recent moves, read from the chain</p>
+          <ol>
+            {moves.data!.map((m, k) => (
+              <li key={`${m.block}-${k}`}>
+                <span className="h-icon">{m.name === "Evacuated" ? "⇠" : "⇢"}</span>
+                <span className={m.name === "Moved" ? "pos" : ""}>
+                  {m.name === "Evacuated"
+                    ? `${short(m.user as Hex)} moved out of locked ${nameOf(m.from)}`
+                    : `${short(m.user as Hex)} re-deposited by skill: ${Number(formatEther(m.a0)).toFixed(3)} tBTC + ${Number(formatEther(m.a1)).toLocaleString("en-US", { maximumFractionDigits: 0 })} tUSD`}
+                </span>
+                <span className="h-block mono">#{m.block.toString()}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
       {!ready && <p className="fine">Connect a wallet on {CHAIN_LABEL} to turn it on.</p>}
       <TxStatus s={tx.state} />

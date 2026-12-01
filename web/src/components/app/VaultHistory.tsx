@@ -36,10 +36,13 @@ function line(l: VaultLog): { icon: string; tone: "pos" | "neg" | ""; text: stri
 /** The vault's track record, newest first: settlements and their Edge, fees earned, bond payouts, range moves. */
 export function VaultHistory({ v }: { v: VaultLive }) {
   const { data } = useVaultLogs();
-  const mine = (data?.logs ?? [])
-    .filter((l) => SHOWN.includes(l.name) && l.vault.toLowerCase() === v.address.toLowerCase())
-    .slice(-8)
-    .reverse();
+  const all = (data?.logs ?? []).filter((l) => SHOWN.includes(l.name) && l.vault.toLowerCase() === v.address.toLowerCase());
+  // what a depositor most needs to see (a lockout, safe mode, a bond paid or posted back, a range move) stays in view,
+  // however many routine settlements came after it
+  const routine = (l: VaultLog) => l.name === "EpochSettled" || l.name === "PerformanceFee";
+  const notable = all.filter((l) => !routine(l)).slice(-5);
+  const recent = all.filter(routine).slice(-(9 - notable.length));
+  const mine = [...notable, ...recent].sort((a, b) => (a.block < b.block ? 1 : a.block > b.block ? -1 : 0));
   if (mine.length === 0) return null;
   return (
     <div className="history">

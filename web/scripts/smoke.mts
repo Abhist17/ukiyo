@@ -86,7 +86,17 @@ ok("redemption requested", r2.status === "success", `epoch ${e1}`);
 ok("epoch settled", await waitEpoch(e1));
 const r3 = await send({ address: v, abi: vaultAbi, functionName: "claimRedemption", args: [e1] });
 // read the balances at the claim's own block and the one before (a load-balanced RPC can answer from a node behind)
-const bal = (t: Hex, blockNumber: bigint) => pc.readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [me.address], blockNumber });
+// and a node that has not seen the claim's block yet answers "block not found", so wait for it
+const bal = async (t: Hex, blockNumber: bigint) => {
+  for (let i = 0; ; i++) {
+    try {
+      return await pc.readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [me.address], blockNumber });
+    } catch (e) {
+      if (i >= 10) throw e;
+      await sleep(3_000);
+    }
+  }
+};
 const got0 = (await bal(dep.btc, r3.blockNumber)) - (await bal(dep.btc, r3.blockNumber - 1n));
 const got1 = (await bal(dep.usd, r3.blockNumber)) - (await bal(dep.usd, r3.blockNumber - 1n));
 ok("redemption claimed", r3.status === "success" && got0 + got1 > 0n, `+${formatEther(got0)} tBTC, +${formatEther(got1)} tUSD`);

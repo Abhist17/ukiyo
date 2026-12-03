@@ -16,30 +16,59 @@
 
 ![Ukiyo: rank liquidity curators by skill, not by luck](assets/hero.png)
 
-**The problem.** Curators manage Uniswap liquidity for depositors, and everyone ranks them by fee APR. But
-arbitrageurs pay fees while taking more than they pay, so fee APR rewards the curator who trades most against them. On
-a year of BTC/USD prices it ranks the tight-range curator first by more than twice the runner-up, when its true hedged
-P&L is third, and a curator earning 5,857 bps of fees is losing money. Whoever ranks curators decides where liquidity
-goes, and today's ranking is wrong.
+## Fee APR picks the wrong curator
 
-**In one trade.** The pool prices ETH at $3,000; outside it is now $3,100. A bot buys 1 ETH from the pool and pays a
-$3 fee. Fee APR books **+$3**. The LPs actually sold ETH $100 too cheap and got $3 back: **−$97**. The obvious fix,
-"fees − loss measured in the pool", gives −$94, because the pool-measured loss already has the bot's $3 netted out, so
-the $3 is counted twice. Ukiyo counts only what ordinary traders paid, minus what arbitrage took: **−$97**, the real
-number.
+Curators manage Uniswap liquidity for depositors, and depositors choose them by fee APR. But arbitrage bots pay fees
+while taking more than they pay. One trade shows it:
 
-Ukiyo is a Uniswap v4 hook that measures, block by block and with no oracle, how much skill each liquidity curator
-actually has. Every curator runs a hook-owned position ("sleeve") in a hook-exclusive pool, and the hook keeps a
-ledger per sleeve:
+> The pool prices ETH at **$3,000**; everywhere else it is **$3,100**. A bot buys 1 ETH from the pool and pays a **$3**
+> fee.
+
+| How the LPs' result is scored | Result | Why |
+| --- | --- | --- |
+| Fee APR (what vault dashboards show) | **+$3** | ✗ the bot's fee counted as income |
+| Fees − loss measured in the pool (the obvious on-chain fix) | **−$94** | ✗ the bot's $3 counted twice: the pool-measured loss already has it netted out |
+| **Ukiyo Edge** | **−$97** | ✓ the real result: the LPs sold ETH $100 too cheap and got $3 back |
+
+Over a real year of BTC/USD prices, fee APR ranks the tight-range curator first by more than twice the runner-up,
+though its true hedged P&L is third, and shows a curator earning 5,857 bps of fees while it loses money. Whoever ranks
+curators decides where the liquidity goes, and today's ranking is wrong.
+
+## What Ukiyo does
+
+Ukiyo is a Uniswap v4 hook. Every curator runs a hook-owned position ("sleeve") in a hook-exclusive pool, and the hook
+keeps one ledger per curator, block by block, with no oracle:
 
 ```
 Edge = user fees + user price impact − arbitrage loss
 ```
 
-Then it acts on it: curators are paid only on Edge, bonded against arbitrage loss, locked out when the bond runs out,
-and depositors' money follows the scoreboard on its own.
+| | |
+| --- | --- |
+| **Measures** | Tells bots from users by their priority tip (on Unichain, bots pay to go first), marks the price after each block's first swap, and charges each curator exactly what arbitrage took. When in doubt, a swap counts as a bot, so Edge can only read low, never high |
+| **Acts** | Curators are paid only on Edge above a high-water mark, and post a bond that pays depositors for bad epochs. A curator whose bond runs out is locked out, safe mode moves its vault to full range, and Autopilot moves depositors to the skilled curators. No admin at any step |
+| **Proves** | Live on Unichain Sepolia. `npm run verify:live` checks the deployed code byte for byte against this repo and replays its books to the wei |
 
-Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and Curation*).
+How the hook scores one block:
+
+```mermaid
+sequenceDiagram
+    participant Bot as Arbitrage bot (tips)
+    participant User as Trader (no tip)
+    participant Hook as UkiyoHook
+    participant L as Each curator's ledger
+    Note over Bot,L: block k
+    Bot->>Hook: first swap of the block, tip at or above the threshold
+    Hook->>L: charge the arbitrage loss since the last mark, then mark the price
+    Hook->>L: the bot's fee is booked as arbitrage and never counts
+    User->>Hook: swap with no tip
+    Hook->>L: credit each curator's exact share of the user's fee
+    Note over Bot,L: block k+1
+    Bot->>Hook: first swap, pulls the price back
+    Hook->>L: credit the users' price impact, charge the move, mark again
+```
+
+Built for the Uniswap Hook Incubator, cohort 11 (theme: *Active Management and Curated Liquidity*).
 
 **At a glance**
 
@@ -369,26 +398,34 @@ down, so rounding can only understate Edge.
 ### Architecture
 
 ```mermaid
-flowchart LR
-    ARB["Arbitrageur<br/>bids a priority fee"] -->|swap| PM
+flowchart TB
+    ARB["Arbitrage bots<br/>bid a priority fee"] -->|swap| PM
     USR["Users<br/>no tip"] -->|swap| PM
     PM["Uniswap v4 PoolManager<br/>hook-exclusive 5 bps pool"]
-    PM -->|"beforeSwap: classify by tip,<br/>credit last block's user impact"| HOOK
-    PM -->|"afterSwap: mark the post-arbitrage price,<br/>charge arbitrage loss, attribute fees"| HOOK
-    HOOK["UkiyoHook<br/>one ledger per sleeve<br/>edge(sleeveId)"]
+    PM -->|"beforeSwap: classify by tip, credit user impact<br/>afterSwap: mark, charge arbitrage loss, attribute fees"| HOOK
+    HOOK["UkiyoHook<br/>one sleeve and one ledger per curator"]
     HOOK -->|"Edge each epoch"| VAULT
-    VAULT["UkiyoVault (one per curator)<br/>epochs, shares, fee, bond"] -->|"modifySleeveLiquidity<br/>(only the vault)"| HOOK
-    VAULT -->|"rebalanceWithSwap: swap booked as arbitrage"| PM
-    DEP["Depositors"] -->|"deposit / redeem<br/>at epoch end"| VAULT
-    CUR["Curator"] -->|"rebalance, post bond,<br/>set LVR budget"| VAULT
-    VAULT -->|"settleEpoch: fee only on Edge above<br/>the high-water mark; bond pays overshoot"| DEP
-    FAC["UkiyoFactory<br/>anyone launches a vault"] -->|"launchSleeve + bond"| VAULT
-    ROUTER["UkiyoSkillRouter<br/>split by skill test"] -->|"requestDepositFor"| VAULT
-    AUTO["UkiyoAutopilot<br/>leaves a locked curator"] -->|"evacuate, then re-deposit<br/>by the router's weights"| VAULT
+    VAULT["UkiyoVault, one per curator<br/>epochs · fee on Edge · LVR bond · lockout · safe mode"]
+    VAULT -->|"modifySleeveLiquidity (only the vault)<br/>rebalanceWithSwap (booked as arbitrage)"| HOOK
+    CUR["Curator"] -->|"rebalance, post bond, set budget"| VAULT
+    DEP["Depositors"] -->|"deposit, redeem"| VAULT
+    subgraph CAP["Capital follows the score"]
+        FAC["UkiyoFactory<br/>anyone launches a vault"]
+        ROUTER["UkiyoSkillRouter<br/>splits a deposit by skill"]
+        AUTO["UkiyoAutopilot<br/>leaves a locked curator"]
+    end
+    FAC --> VAULT
+    ROUTER --> VAULT
+    AUTO --> VAULT
     DEP -.->|"opt in once"| AUTO
-    LENS["UkiyoLens<br/>whole scoreboard, one call"] -.->|reads| HOOK
-    INC["EdgeIncentives<br/>rewards new Edge only"] -.->|"IUkiyoEdge"| HOOK
-    APP["App, SDK and CLI, replay bot"] -.->|"reads ledgers and events"| LENS
+    subgraph READ["Read the score"]
+        LENS["UkiyoLens<br/>whole scoreboard, one call"]
+        INC["EdgeIncentives<br/>rewards new Edge only"]
+        APP["App · SDK · CLI"]
+    end
+    HOOK -.-> LENS
+    HOOK -.->|IUkiyoEdge| INC
+    LENS -.-> APP
 ```
 
 Every swap passes through the hook twice. Vaults are the only way liquidity reaches the pool, and their own swaps can

@@ -40,7 +40,9 @@ export function VaultHistory({ v }: { v: VaultLive }) {
   // what a depositor most needs to see (a lockout, safe mode, a bond paid or posted back, a range move) stays in view,
   // however many routine settlements came after it
   const routine = (l: VaultLog) => l.name === "EpochSettled" || l.name === "PerformanceFee";
-  const notable = all.filter((l) => !routine(l)).slice(-5);
+  // a bond payout under a cent is dust from a tiny vault; it must not push a lockout out of view
+  const dust = (l: VaultLog) => l.name === "BondPenalty" && num(l.args.penalty as bigint) < 0.01;
+  const notable = all.filter((l) => !routine(l) && !dust(l)).slice(-6);
   const recent = all.filter(routine).slice(-(9 - notable.length));
   const mine = [...notable, ...recent].sort((a, b) => (a.block < b.block ? 1 : a.block > b.block ? -1 : 0));
   if (mine.length === 0) return null;
